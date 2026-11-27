@@ -327,7 +327,7 @@ end
 
 ---@param cursor? number[]
 function M:at(cursor)
-  if not vim.api.nvim_buf_is_valid(self.win.buf) then
+  if not self.win.buf or not vim.api.nvim_buf_is_valid(self.win.buf) or (not cursor and not self.win:valid()) then
     return {}
   end
   cursor = cursor or vim.api.nvim_win_get_cursor(self.win.win)
