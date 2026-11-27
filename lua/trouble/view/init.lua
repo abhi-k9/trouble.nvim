@@ -17,8 +17,8 @@ local Window = require("trouble.view.window")
 ---@field renderer trouble.Render
 ---@field first_render trouble.Promise
 ---@field first_update trouble.Promise
----@field moving uv_timer_t
----@field clicked uv_timer_t
+---@field moving_until number
+---@field clicked_until number
 ---@field state table<string,any>
 ---@field _filters table<string, trouble.ViewFilter>
 ---@field private _main? trouble.Main
@@ -88,8 +88,8 @@ function M.new(opts)
     self:listen()
     self:refresh()
   end
-  self.moving = uv.new_timer()
-  self.clicked = uv.new_timer()
+  self.moving_until = 0
+  self.clicked_until = 0
   return self
 end
 
@@ -131,7 +131,7 @@ function M:on_mount()
 
   self:listen()
   self.win:on("WinLeave", function()
-    if self.opts.preview.type == "main" and self.clicked:is_active() and Preview.is_open() then
+    if self.opts.preview.type == "main" and uv.now() < self.clicked_until and Preview.is_open() then
       local main = self.preview_win.opts.win
       local preview = self.preview_win.win
       if main and preview and vim.api.nvim_win_is_valid(main) and vim.api.nvim_win_is_valid(preview) then
@@ -202,7 +202,7 @@ function M:on_mount()
   end
 
   self.win:map("<leftmouse>", function()
-    self.clicked:start(100, 0, function() end)
+    self.clicked_until = uv.now() + 100
     return "<leftmouse>"
   end, { remap = false, expr = true })
 end
@@ -369,10 +369,8 @@ end
 
 ---@param opts? {idx?: number, up?:number, down?:number, jump?:boolean}
 function M:move(opts)
-  -- start the moving timer. Will stop any previous timers,
-  -- so this acts as a debounce.
-  -- This is needed to prevent `follow` from being called
-  self.moving:start(M.MOVING_DELAY, 0, function() end)
+  -- Suppress follow until the last movement has settled.
+  self.moving_until = uv.now() + M.MOVING_DELAY
 
   opts = opts or {}
   local cursor = vim.api.nvim_win_get_cursor(self.win.win)
@@ -696,7 +694,7 @@ function M:follow()
   if not self.win:valid() then -- trouble is closed
     return
   end
-  if self.moving:is_active() then -- dont follow when moving
+  if uv.now() < self.moving_until then -- dont follow when moving
     return
   end
   local current_win = vim.api.nvim_get_current_win()
