@@ -17,6 +17,7 @@ local Window = require("trouble.view.window")
 ---@field renderer trouble.Render
 ---@field first_render trouble.Promise
 ---@field first_update trouble.Promise
+---@field private opening_win? number
 ---@field moving_until number
 ---@field clicked_until number
 ---@field state table<string,any>
@@ -102,7 +103,7 @@ function M.get(filter)
   local ret = {}
   for view, idx in pairs(M._views) do
     local is_open = view.win:valid()
-    local opening = view.first_update:is_pending()
+    local opening = view.opening_win and vim.api.nvim_win_is_valid(view.opening_win)
     local ok = is_open or view.opts.auto_open or opening
     ok = ok and (not filter.mode or filter.mode == view.opts.mode)
     ok = ok and (not filter.open or is_open or opening)
@@ -472,12 +473,23 @@ function M:is_open()
 end
 
 function M:open()
-  if self.win:valid() then
+  if self.win:valid() or (self.opening_win and vim.api.nvim_win_is_valid(self.opening_win)) then
     return self
   end
+  local source = self:main().win
+  self.opening_win = source
+  local opening = Promise.new(function() end)
+  self.first_update = opening
   self
     :refresh({ update = false, opening = true })
     :next(function()
+      if self.first_update ~= opening or self.opening_win ~= source then
+        return
+      end
+      self.opening_win = nil
+      if not vim.api.nvim_win_is_valid(source) then
+        return
+      end
       local count = self:count()
       if count == 0 then
         if not self.opts.open_no_results then
@@ -496,11 +508,12 @@ function M:open()
       self.win:open()
       self:update()
     end)
-    :next(self.first_update.resolve)
+    :next(opening.resolve)
   return self
 end
 
 function M:close()
+  self.opening_win = nil
   if vim.api.nvim_get_current_win() == self.win.win then
     self:goto_main()
   end
