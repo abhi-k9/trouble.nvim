@@ -124,13 +124,25 @@ end
 function P:timeout(ms)
   return P.new(function(resolve, reject)
     local timer = (vim.uv or vim.loop).new_timer()
+    local function close_timer()
+      if timer then
+        timer:close()
+        timer = nil
+      end
+    end
     timer:start(ms, 0, function()
-      timer:close()
+      close_timer()
       vim.schedule(function()
         reject("timeout")
       end)
     end)
-    self:next(resolve, reject)
+    self:next(function(value)
+      close_timer()
+      resolve(value)
+    end, function(reason)
+      close_timer()
+      reject(reason)
+    end)
   end)
 end
 
