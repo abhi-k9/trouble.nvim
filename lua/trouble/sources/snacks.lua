@@ -35,10 +35,17 @@ M.config = {
 
 ---@param item snacks.picker.Item
 function M.item(item)
+  local filename = item.file
+  if filename and item.cwd then
+    filename = vim.fs.normalize(filename)
+    if not (filename:sub(1, 1) == "/" or (vim.fn.has("win32") == 1 and filename:match("^%a:/"))) then
+      filename = item.cwd .. "/" .. filename
+    end
+  end
   return Item.new({
     source = "snacks",
     buf = item.buf,
-    filename = item.file,
+    filename = filename,
     pos = item.pos,
     end_pos = item.end_pos,
     text = item.line or item.comment or item.label or item.name or item.detail or false,
