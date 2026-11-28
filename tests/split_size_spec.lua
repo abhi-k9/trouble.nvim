@@ -1,8 +1,12 @@
 local Window = require("trouble.view.window")
 
 describe("split size", function()
-  local window
+  local window, second
   after_each(function()
+    if second then
+      second:close()
+      second = nil
+    end
     if window then
       window:close()
       if window.buf and vim.api.nvim_buf_is_valid(window.buf) then
@@ -29,5 +33,17 @@ describe("split size", function()
         assert.equals(case.expected, measure(window.win))
       end)
     end
+  end
+
+  for _, position in ipairs({ "bottom", "right" }) do
+    it("keeps both " .. position .. " panels at their requested size", function()
+      local measure = position == "bottom" and vim.api.nvim_win_get_height or vim.api.nvim_win_get_width
+      window = Window.new({ position = position, size = 4 })
+      window:open()
+      second = Window.new({ position = position, size = 5 })
+      second:open()
+      assert.equals(4, measure(window.win))
+      assert.equals(5, measure(second.win))
+    end)
   end
 end)

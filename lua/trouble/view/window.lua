@@ -295,6 +295,12 @@ function M:mount_split(opts)
       vim.cmd("silent noswapfile " .. cmd .. " " .. size .. "split")
       vim.api.nvim_win_set_buf(0, self.buf)
       self.win = vim.api.nvim_get_current_win()
+      -- Neovim can redistribute space when an existing split has a fixed size.
+      if dimension == "width" then
+        vim.api.nvim_win_set_width(self.win, size)
+      else
+        vim.api.nvim_win_set_height(self.win, size)
+      end
     end)
   end)
 end
