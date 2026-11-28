@@ -281,13 +281,13 @@ function M:mount_split(opts)
     self.opts.win = 0
   end
   local parent_size = self:parent_size()
+  local dimension = (opts.position == "left" or opts.position == "right") and "width" or "height"
   local size = opts.size
   if type(size) == "table" then
-    size = opts.position == "left" or opts.position == "right" and size.width or size.height
+    size = size[dimension]
   end
   if size <= 1 then
-    local vertical = opts.position == "left" or opts.position == "right"
-    size = math.floor(parent_size[vertical and "width" or "height"] * size)
+    size = math.floor(parent_size[dimension] * size)
   end
   local cmd = split_commands[opts.relative][opts.position]
   Util.noautocmd(function()
