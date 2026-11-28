@@ -259,6 +259,10 @@ function M:jump(item, opts)
   if not vim.api.nvim_buf_is_loaded(item.buf) then
     vim.fn.bufload(item.buf)
   end
+  if item.pos[1] > vim.api.nvim_buf_line_count(item.buf) then
+    Util.warn(("Line %d is outside %s"):format(item.pos[1], item.filename))
+    return
+  end
   if not vim.bo[item.buf].buflisted then
     vim.bo[item.buf].buflisted = true
   end
@@ -501,8 +505,7 @@ function M:open()
           end
           return
         end
-      elseif count == 1 and self.opts.auto_jump then
-        self:jump(self:flatten()[1])
+      elseif count == 1 and self.opts.auto_jump and self:jump(self:flatten()[1]) then
         return self:close()
       end
       self.win:open()

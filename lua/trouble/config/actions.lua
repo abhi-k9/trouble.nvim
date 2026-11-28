@@ -103,8 +103,7 @@ local M = {
   end,
   -- Jump to the item and close the trouble window
   jump_close = function(self, ctx)
-    if ctx.item then
-      self:jump(ctx.item)
+    if ctx.item and self:jump(ctx.item) then
       self:close()
     end
   end,
@@ -116,8 +115,7 @@ local M = {
   end,
   -- Open the item in a split and close the trouble window
   jump_split_close = function(self, ctx)
-    if ctx.item then
-      self:jump(ctx.item, { split = true })
+    if ctx.item and self:jump(ctx.item, { split = true }) then
       self:close()
     end
   end,
@@ -129,8 +127,7 @@ local M = {
   end,
   -- Open the item in a vsplit and close the trouble window
   jump_vsplit_close = function(self, ctx)
-    if ctx.item then
-      self:jump(ctx.item, { vsplit = true })
+    if ctx.item and self:jump(ctx.item, { vsplit = true }) then
       self:close()
     end
   end,
