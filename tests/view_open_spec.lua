@@ -1,4 +1,4 @@
-describe("pending references view", function()
+describe("references view lifecycle", function()
   local Trouble = require("trouble")
   local Source = require("trouble.sources.lsp")
   local original = Source.get.references
@@ -24,6 +24,50 @@ describe("pending references view", function()
     end
     vim.api.nvim_buf_delete(buf, { force = true })
   end)
+
+  for _, older_first in ipairs({ true, false }) do
+    local order = older_first and "oldest first" or "newest first"
+    it("keeps the latest refresh when replies arrive " .. order, function()
+      local panel = Trouble.open({ mode = "lsp_references", focus = true, auto_jump = false, auto_refresh = false })
+      local function reply(index, row)
+        replies[index]({ require("trouble.item").new({ source = "lsp.references", buf = buf, pos = { row, 0 } }) })
+      end
+      reply(1, 1)
+      assert(vim.wait(1000, function()
+        return panel:is_open() and vim.api.nvim_get_current_win() == panel.win.win
+      end))
+
+      local older, newer = panel:refresh(), panel:refresh()
+      if older_first then
+        reply(2, 1)
+        assert(vim.wait(1000, function()
+          return not older:is_pending()
+        end))
+        assert.is_true(panel.sections[1].fetching)
+        reply(3, 2)
+      else
+        reply(3, 2)
+        reply(2, 1)
+      end
+      assert(vim.wait(1000, function()
+        return not older:is_pending() and not newer:is_pending()
+      end))
+      assert.is_false(panel.sections[1].fetching)
+      assert.equals(2, panel:flatten()[1].pos[1])
+      local item
+      assert(vim.wait(1000, function()
+        for row = 1, vim.api.nvim_buf_line_count(panel.win.buf) do
+          item = panel:at({ row, 0 }).item
+          if item and item.pos[1] == 2 then
+            return true
+          end
+        end
+      end))
+      panel:jump(item)
+      assert.equals(source_win, vim.api.nvim_get_current_win())
+      assert.same({ 2, 0 }, vim.api.nvim_win_get_cursor(source_win))
+    end)
+  end
 
   for _, reason in ipairs({ "explicit close", "source window closure" }) do
     it("ignores an initial reply after " .. reason, function()

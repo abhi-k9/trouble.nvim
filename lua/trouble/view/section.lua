@@ -14,6 +14,7 @@ local Util = require("trouble.util")
 ---@field opts trouble.Config
 ---@field items trouble.Item[]
 ---@field node? trouble.Node
+---@field private refresh_id number
 ---@field fetching boolean
 ---@field filter? trouble.Filter
 ---@field id number
@@ -32,6 +33,7 @@ function M.new(section, opts)
   self.id = M._id
   self.finder = Sources.get(section.source)
   self.items = {}
+  self.refresh_id = 0
   self:main()
 
   local _self = Util.weak(self)
@@ -52,17 +54,16 @@ end
 
 ---@param opts? {update?: boolean}
 function M:refresh(opts)
-  -- if self.section.source ~= "lsp.document_symbols" then
-  --   Util.debug("Section Refresh", {
-  --     id = self.id,
-  --     source = self.section.source,
-  --   })
-  -- end
+  self.refresh_id = self.refresh_id + 1
+  local refresh_id = self.refresh_id
   self.fetching = true
   return Promise.new(function(resolve)
     self:main_call(function(main)
       local ctx = { opts = self.opts, main = main }
       self.finder(function(items)
+        if refresh_id ~= self.refresh_id then
+          return resolve(self)
+        end
         items = Filter.filter(items, self.section.filter, ctx)
         if self.filter then
           items = Filter.filter(items, self.filter, ctx)
@@ -81,7 +82,9 @@ function M:refresh(opts)
     :timeout(2000)
     :catch(function() end)
     :finally(function()
-      self.fetching = false
+      if refresh_id == self.refresh_id then
+        self.fetching = false
+      end
     end)
 end
 
