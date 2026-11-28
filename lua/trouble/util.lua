@@ -7,8 +7,11 @@ local M = {}
 function M.noautocmd(fn)
   local ei = vim.o.eventignore
   vim.o.eventignore = "all"
-  fn()
+  local ok, err = pcall(fn)
   vim.o.eventignore = ei
+  if not ok then
+    error(err, 0)
+  end
 end
 
 function M.is_win()
