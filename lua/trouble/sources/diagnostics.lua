@@ -64,6 +64,13 @@ M.config = {
 ---@type table<number, trouble.Item[]>
 local cache = {}
 
+---@param diagnostics vim.Diagnostic[]
+local function to_items(diagnostics)
+  local items = vim.tbl_map(M.item, diagnostics)
+  Item.add_id(items, { "item.source", "severity", "code" })
+  return items
+end
+
 function M.setup()
   vim.api.nvim_create_autocmd("DiagnosticChanged", {
     group = vim.api.nvim_create_augroup("trouble.diagnostics", { clear = true }),
@@ -71,17 +78,21 @@ function M.setup()
       -- NOTE: unfortunately, we can't use the event.data.diagnostics table here,
       -- since multiple namespaces exist and we can't tell which namespace the
       -- diagnostics are from.
-      cache[event.buf] = vim.tbl_map(M.item, vim.diagnostic.get(event.buf))
+      cache[event.buf] = to_items(vim.diagnostic.get(event.buf))
       cache[0] = nil
     end,
   })
+  local by_buf = {} ---@type table<number, vim.Diagnostic[]>
   for _, diag in ipairs(vim.diagnostic.get()) do
     local buf = diag.bufnr
     if buf and vim.api.nvim_buf_is_valid(buf) then
-      cache[buf] = cache[buf] or {}
-      table.insert(cache[buf], M.item(diag))
-      Item.add_id(cache[buf], { "item.source", "severity", "code" })
+      by_buf[buf] = by_buf[buf] or {}
+      table.insert(by_buf[buf], diag)
     end
+  end
+  cache = {}
+  for buf, diagnostics in pairs(by_buf) do
+    cache[buf] = to_items(diagnostics)
   end
 end
 
