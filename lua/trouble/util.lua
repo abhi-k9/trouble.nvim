@@ -263,12 +263,20 @@ function M.get_lines(opts)
   if not fd then
     return
   end
-  local stat = assert(uv.fs_fstat(fd))
-  if not (stat.type == "file" or stat.type == "link") then
+  local ok, data = pcall(function()
+    local stat = assert(uv.fs_fstat(fd))
+    if stat.type == "file" or stat.type == "link" then
+      return assert(uv.fs_read(fd, stat.size, 0))
+    end
+  end)
+  local closed, close_err = uv.fs_close(fd)
+  if not ok then
+    error(data, 0)
+  end
+  assert(closed, close_err)
+  if not data then
     return
   end
-  local data = assert(uv.fs_read(fd, stat.size, 0)) --[[@as string]]
-  assert(uv.fs_close(fd))
 
   local todo = 0
   local ret = {} ---@type table<number, string|boolean>
