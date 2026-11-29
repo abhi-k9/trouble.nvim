@@ -170,13 +170,6 @@ function M.get_locations(method, cb, ctx, opts)
   local win = vim.api.nvim_get_current_win()
   local buf = vim.api.nvim_get_current_buf()
   local cursor = vim.api.nvim_win_get_cursor(win)
-  local col = cursor[2]
-
-  local line = vim.api.nvim_get_current_line()
-  while col > 1 and vim.fn.strcharpart(line, col - 1, 1):match("^[a-zA-Z_]$") do
-    col = col - 1
-  end
-
   opts = opts or {}
   ---@type fun(client:vim.lsp.Client):lsp.TextDocumentPositionParams
   local params = function(client)
@@ -186,10 +179,14 @@ function M.get_locations(method, cb, ctx, opts)
     return ret
   end
 
-  local id =
-    table.concat({ buf, cursor[1], col, method, vim.inspect(vim.lsp.util.make_position_params(win, "utf-16")) }, "-")
-  if Cache.locations[id] then
-    return cb(Cache.locations[id])
+  local origin = { cursor = cursor, filename = vim.fs.normalize(vim.api.nvim_buf_get_name(buf)) }
+  local cache = Cache.locations.data
+  local id
+  if method ~= "workspace/executeCommand" then
+    id = vim.inspect({ method, buf, vim.api.nvim_buf_get_changedtick(buf), cursor, opts, ctx.opts.params })
+    if cache[id] then
+      return cb(cache[id])
+    end
   end
 
   M.request(method, params):next(
@@ -197,9 +194,11 @@ function M.get_locations(method, cb, ctx, opts)
     function(results)
       local items = {} ---@type trouble.Item[]
       for _, resp in ipairs(results) do
-        vim.list_extend(items, M.get_items(resp.client, resp.result, ctx.opts.params))
+        vim.list_extend(items, M.get_items(resp.client, resp.result, ctx.opts.params, origin))
       end
-      Cache.locations[id] = items
+      if id and Cache.locations.data == cache then
+        Cache.locations[id] = items
+      end
       cb(items)
     end
   )
@@ -331,7 +330,8 @@ end
 ---@param client vim.lsp.Client
 ---@param locations? lsp.Location[]|lsp.LocationLink[]|lsp.Location
 ---@param opts? {include_current?:boolean}
-function M.get_items(client, locations, opts)
+---@param origin? {cursor:trouble.Pos, filename:string}
+function M.get_items(client, locations, opts, origin)
   opts = opts or {}
   locations = locations or {}
   locations = Util.islist(locations) and locations or { locations }
@@ -341,9 +341,8 @@ function M.get_items(client, locations, opts)
 
   local items = M.locations_to_items(client, locations)
 
-  local cursor = vim.api.nvim_win_get_cursor(0)
-  local fname = vim.api.nvim_buf_get_name(0)
-  fname = vim.fs.normalize(fname)
+  local cursor = origin and origin.cursor or vim.api.nvim_win_get_cursor(0)
+  local fname = origin and origin.filename or vim.fs.normalize(vim.api.nvim_buf_get_name(0))
 
   if not opts.include_current then
     ---@param item trouble.Item

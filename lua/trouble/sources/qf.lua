@@ -80,6 +80,12 @@ function M.get_list(opts)
   for _, item in pairs(list and list.items or {}) do
     local row = item.lnum == 0 and 1 or item.lnum
     local col = (item.col == 0 and 1 or item.col) - 1
+    if item.lnum == 0 and item.pattern ~= "" and vim.api.nvim_buf_is_loaded(item.bufnr) then
+      local pos = M.find_pattern(item.bufnr, item.pattern)
+      if pos then
+        row, col = pos[1], pos[2]
+      end
+    end
     local end_row = item.end_lnum == 0 and row or item.end_lnum
     local end_col = item.end_col == 0 and col or (item.end_col - 1)
 
@@ -101,6 +107,18 @@ function M.get_list(opts)
   Item.add_id(ret, { "severity" })
   Item.add_text(ret, { mode = "full" })
   return ret
+end
+
+function M.find_pattern(buf, pattern)
+  return vim.api.nvim_buf_call(buf, function()
+    local view = vim.fn.winsaveview()
+    vim.api.nvim_win_set_cursor(0, { 1, 0 })
+    local ok, match = pcall(vim.fn.searchpos, pattern, "cnW")
+    vim.fn.winrestview(view)
+    if ok and match[1] > 0 then
+      return { match[1], match[2] - 1 }
+    end
+  end)
 end
 
 return M

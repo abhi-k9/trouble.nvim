@@ -82,6 +82,11 @@ function M.close(opts)
   end
 end
 
+-- Restore the last closed result set in the current tab.
+function M.resume()
+  return View.resume()
+end
+
 -- Toggle the view with the given mode.
 ---@param opts? trouble.Mode|string
 ---@return trouble.View?

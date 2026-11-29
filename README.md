@@ -374,6 +374,11 @@ Modes:
 
 <!-- modes:end -->
 
+Use `:Trouble resume` to restore the last closed result list in the current tab.
+Map the `jump_hide` action to visit a result and hide its list.
+
+Use `:Trouble workspace_diagnostics` on Neovim 0.12+ to pull diagnostics from supporting language servers. Press `r` in the view to request an update.
+
 ### Filters
 
 Please refer to the [filter docs](docs/filter.md) for more information examples on filters.

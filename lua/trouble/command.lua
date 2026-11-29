@@ -14,6 +14,7 @@ function M.complete(prefix, line, col)
   if vim.tbl_isempty(parsed.opts) then
     if not parsed.mode then
       vim.list_extend(candidates, Config.modes())
+      candidates[#candidates + 1] = "resume"
     else
       if not parsed.action then
         vim.list_extend(candidates, M.actions())

@@ -5,11 +5,12 @@ local Util = require("trouble.util")
 ---@field highlights? table<string, string>
 ---@field config? trouble.Config
 ---@field setup? fun()
+---@field request_refresh? fun() Called on open and explicit refresh
 ---@field get trouble.Source.get|table<string, trouble.Source.get>
 ---@field preview? fun(item:trouble.Item, ctx:trouble.Preview)
 
----@alias trouble.Source.ctx {main: trouble.Main, opts:trouble.Mode}
----@alias trouble.Source.Callback fun(items:trouble.Item[])
+---@alias trouble.Source.ctx {main: trouble.Main, opts:trouble.Mode, sort?:trouble.Sort[]}
+---@alias trouble.Source.Callback fun(items:trouble.Item[], sorted?:boolean)
 ---@alias trouble.Source.get fun(cb:trouble.Source.Callback, ctx:trouble.Source.ctx)
 
 local M = {}
