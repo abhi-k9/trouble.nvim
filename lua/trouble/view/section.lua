@@ -9,12 +9,15 @@ local Util = require("trouble.util")
 
 ---@class trouble.Section
 ---@field section trouble.Section.opts
+---@field source trouble.Source
 ---@field finder trouble.Source.get
 ---@field private _main? trouble.Main
 ---@field opts trouble.Config
 ---@field items trouble.Item[]
 ---@field node? trouble.Node
 ---@field private refresh_id number
+---@field listener? table
+---@field private cancel? fun()
 ---@field fetching boolean
 ---@field filter? trouble.Filter
 ---@field id number
@@ -31,7 +34,7 @@ function M.new(section, opts)
   self.opts = opts
   M._id = M._id + 1
   self.id = M._id
-  self.finder = Sources.get(section.source)
+  self.finder, self.source = Sources.get(section.source)
   self.items = {}
   self.refresh_id = 0
   self:main()
@@ -39,7 +42,11 @@ function M.new(section, opts)
   local _self = Util.weak(self)
 
   self._refresh = Util.throttle(
-    M.refresh,
+    function(section, listener)
+      if section.listener == listener then
+        return section:refresh()
+      end
+    end,
     Util.throttle_opts(opts.throttle.refresh, {
       ms = 20,
       is_running = function()
@@ -52,15 +59,24 @@ function M.new(section, opts)
   return self
 end
 
----@param opts? {update?: boolean}
+---@param opts? {update?: boolean, explicit?: boolean}
 function M:refresh(opts)
   self.refresh_id = self.refresh_id + 1
   local refresh_id = self.refresh_id
+  if self.cancel then
+    self.cancel()
+  end
   self.fetching = true
   return Promise.new(function(resolve)
+    self.cancel = function()
+      resolve(self)
+    end
     self:main_call(function(main)
       local ctx = { opts = self.opts, main = main }
-      self.finder(function(items)
+      if not self.section.filter and not self.filter then
+        ctx.sort = self.section.sort
+      end
+      self.finder(function(items, sorted)
         if refresh_id ~= self.refresh_id then
           return resolve(self)
         end
@@ -68,7 +84,9 @@ function M:refresh(opts)
         if self.filter then
           items = Filter.filter(items, self.filter, ctx)
         end
-        items = Sort.sort(items, self.section.sort, ctx)
+        if not sorted then
+          items = Sort.sort(items, self.section.sort, ctx)
+        end
         self.items = items
         self.node = Tree.build(items, self.section)
         if not (opts and opts.update == false) then
@@ -83,6 +101,8 @@ function M:refresh(opts)
     :catch(function() end)
     :finally(function()
       if refresh_id == self.refresh_id then
+        self.cancel = nil
+        self.refresh_id = self.refresh_id + 1
         self.fetching = false
       end
     end)
@@ -136,11 +156,23 @@ function M:augroup()
   return "trouble.section." .. self.section.source .. "." .. self.id
 end
 
+function M:cancel_refresh()
+  self.refresh_id = self.refresh_id + 1
+  self.fetching = false
+  if self.cancel then
+    self.cancel()
+    self.cancel = nil
+  end
+end
+
 function M:stop()
+  self.listener = nil
+  self:cancel_refresh()
   pcall(vim.api.nvim_del_augroup_by_name, self:augroup())
 end
 
 function M:listen()
+  self.listener = {}
   local _self = Util.weak(self)
 
   local group = vim.api.nvim_create_augroup(self:augroup(), { clear = true })
@@ -168,7 +200,7 @@ function M:listen()
         if e.event == "BufEnter" and vim.bo[e.buf].buftype ~= "" then
           return
         end
-        this:_refresh()
+        this:_refresh(this.listener)
       end,
     })
   end

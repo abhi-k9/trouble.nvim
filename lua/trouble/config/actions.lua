@@ -15,6 +15,16 @@ local M = {
   close = function(self)
     self:close()
   end,
+  -- Hide this view until resumed.
+  hide = function(self)
+    self:hide()
+  end,
+  -- Jump to the selected item and hide its view.
+  jump_hide = function(self, ctx)
+    if ctx.item and self:jump(ctx.item) then
+      self:hide()
+    end
+  end,
   -- Closes the preview and goes to the main window.
   -- The Trouble window is not closed.
   cancel = function(self)

@@ -5,15 +5,20 @@ local M = {}
 ---@alias trouble.Sort.ctx {opts:trouble.Config, main?:trouble.Main}
 
 ---@type table<string, trouble.SorterFn>
-M.sorters = {
-  pos = function(obj)
-    -- Use large multipliers for higher priority fields to ensure their precedence in sorting
-    local primaryScore = obj.pos[1] * 1000000 + obj.pos[2] * 1000
-    local secondaryScore = obj.end_pos[1] * 1000000 + obj.end_pos[2] * 1000
+M.sorters = {}
 
-    return primaryScore + secondaryScore
-  end,
-}
+-- Compare start coordinates first, followed by the end of the range.
+local function compare_position(a, b)
+  for _, field in ipairs({ "pos", "end_pos" }) do
+    local left, right = a[field] or a.pos, b[field] or b.pos
+    for i = 1, 2 do
+      local x, y = left[i] or a.pos[i], right[i] or b.pos[i]
+      if x ~= y then
+        return x < y
+      end
+    end
+  end
+end
 
 ---@param items trouble.Item[]
 ---@param opts? trouble.Sort[]
@@ -23,6 +28,7 @@ function M.sort(items, opts, ctx)
     return items
   end
 
+  local order = {}
   local keys = {} ---@type table<trouble.Item, any[]>
   local desc = {} ---@type boolean[]
 
@@ -35,7 +41,7 @@ function M.sort(items, opts, ctx)
       if sorter then
         fields[f] = { sorter = sorter }
       else
-        fields[f] = { field = field.field }
+        fields[f] = { field = field.field, position = field.field == "pos" }
       end
     else
       fields[f] = field
@@ -44,11 +50,14 @@ function M.sort(items, opts, ctx)
   end
 
   -- pre-compute keys
-  for _, item in ipairs(items) do
+  for index, item in ipairs(items) do
+    order[item] = index
     local item_keys = {} ---@type any[]
     for f, field in ipairs(fields) do
       local key = nil
-      if field.sorter then
+      if field.position then
+        key = item
+      elseif field.sorter then
         key = field.sorter(item)
       elseif field.field then
         ---@diagnostic disable-next-line: no-unknown
@@ -65,13 +74,22 @@ function M.sort(items, opts, ctx)
   end
 
   -- sort items
+  items = vim.list_slice(items)
   table.sort(items, function(a, b)
     local ka = keys[a]
     local kb = keys[b]
-    for i = 1, #ka do
+    for i = 1, #fields do
       local fa = ka[i]
       local fb = kb[i]
-      if fa ~= fb then
+      if fields[i].position then
+        local less = compare_position(a, b)
+        if less ~= nil then
+          return less ~= desc[i]
+        end
+      elseif fa ~= fb then
+        if fa == nil or fb == nil then
+          return fb == nil
+        end
         if desc[i] then
           return fa > fb
         else
@@ -79,7 +97,7 @@ function M.sort(items, opts, ctx)
         end
       end
     end
-    return false
+    return order[a] < order[b]
   end)
   return items
 end

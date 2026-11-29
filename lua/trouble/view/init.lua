@@ -17,6 +17,7 @@ local Window = require("trouble.view.window")
 ---@field renderer trouble.Render
 ---@field first_render trouble.Promise
 ---@field first_update trouble.Promise
+---@field hidden? boolean
 ---@field private opening_win? number
 ---@field moving_until number
 ---@field clicked_until number
@@ -34,6 +35,19 @@ M._auto = {}
 
 ---@type table<string, trouble.Render.Location>
 M._last = {}
+local hidden = {}
+vim.api.nvim_create_autocmd("TabClosed", {
+  group = vim.api.nvim_create_augroup("trouble.resume", { clear = true }),
+  callback = function()
+    vim.schedule(function()
+      for tab in pairs(hidden) do
+        if not vim.api.nvim_tabpage_is_valid(tab) then
+          hidden[tab] = nil
+        end
+      end
+    end)
+  end,
+})
 
 M.MOVING_DELAY = 4000
 
@@ -54,9 +68,18 @@ function M.new(opts)
     self:on_mount()
   end
   self.opts.win.on_close = function()
-    if not self.opts.auto_open then
-      for _, section in ipairs(self.sections) do
+    if self.win:valid() then
+      local win = self.win.win
+      hidden[vim.api.nvim_win_get_tabpage(win)] = {
+        view = self,
+        position = vim.api.nvim_win_call(win, vim.fn.winsaveview),
+      }
+    end
+    for _, section in ipairs(self.sections) do
+      if self.hidden or not self.opts.auto_open then
         section:stop()
+      else
+        section:cancel_refresh()
       end
     end
   end
@@ -104,7 +127,7 @@ function M.get(filter)
   for view, idx in pairs(M._views) do
     local is_open = view.win:valid()
     local opening = view.opening_win and vim.api.nvim_win_is_valid(view.opening_win)
-    local ok = is_open or view.opts.auto_open or opening
+    local ok = is_open or (view.opts.auto_open and not view.hidden) or opening
     ok = ok and (not filter.mode or filter.mode == view.opts.mode)
     ok = ok and (not filter.open or is_open or opening)
     if ok then
@@ -254,12 +277,25 @@ function M:jump(item, opts)
     return
   end
 
+  if item.buf and not vim.api.nvim_buf_is_valid(item.buf) then
+    if item.filename == ("[buffer:%d]"):format(item.buf) then
+      return Util.warn("The result buffer was wiped")
+    end
+    item.buf = nil
+  end
   item.buf = item.buf or vim.fn.bufadd(item.filename)
 
   if not vim.api.nvim_buf_is_loaded(item.buf) then
     vim.fn.bufload(item.buf)
   end
-  if item.pos[1] > vim.api.nvim_buf_line_count(item.buf) then
+  local pos = item.pos
+  if item.source == "qf" and item.item.lnum == 0 and (item.item.pattern or "") ~= "" then
+    pos = require("trouble.sources.qf").find_pattern(item.buf, item.item.pattern)
+    if not pos then
+      return Util.warn("Quickfix pattern no longer matches " .. item.filename)
+    end
+  end
+  if pos[1] > vim.api.nvim_buf_line_count(item.buf) then
     Util.warn(("Line %d is outside %s"):format(item.pos[1], item.filename))
     return
   end
@@ -289,7 +325,7 @@ function M:jump(item, opts)
   vim.api.nvim_win_set_buf(win, item.buf)
   -- order of the below seems important with splitkeep=screen
   vim.api.nvim_set_current_win(win)
-  vim.api.nvim_win_set_cursor(win, item.pos)
+  vim.api.nvim_win_set_cursor(win, pos)
   vim.api.nvim_win_call(win, function()
     vim.cmd("norm! zzzv")
   end)
@@ -422,16 +458,27 @@ function M:action(action, opts)
   end)
 end
 
----@param opts? {update?: boolean, opening?: boolean}
+---@param opts? {update?: boolean, opening?: boolean, explicit?: boolean}
 function M:refresh(opts)
   opts = opts or {}
   if not (opts.opening or self.win:valid() or self.opts.auto_open) then
     return
   end
+  if not opts.opening and opts.explicit ~= false then
+    self:request()
+  end
   ---@param section trouble.Section
   return Promise.all(vim.tbl_map(function(section)
     return section:refresh(opts)
   end, self.sections))
+end
+
+function M:request()
+  for _, section in ipairs(self.sections) do
+    if section.source.request_refresh then
+      section:main_call(section.source.request_refresh)
+    end
+  end
 end
 
 function M:help()
@@ -509,13 +556,42 @@ function M:open()
         return self:close()
       end
       self.win:open()
+      self:request()
       self:update()
     end)
     :next(opening.resolve)
   return self
 end
 
+function M.resume()
+  local saved = hidden[vim.api.nvim_get_current_tabpage()]
+  if not saved then
+    return Util.info("No Trouble view to resume in this tab")
+  end
+  local view = saved.view
+  view.hidden = false
+  if not view:is_open() then
+    view.win:open()
+    M.render(view)
+    vim.api.nvim_win_call(view.win.win, function()
+      vim.fn.winrestview(saved.position)
+    end)
+  end
+  view.win:focus()
+  return view
+end
+
+function M:hide()
+  self.hidden = true
+  return self:close()
+end
+
 function M:close()
+  if self.opening_win then
+    for _, section in ipairs(self.sections) do
+      section:stop()
+    end
+  end
   self.opening_win = nil
   if vim.api.nvim_get_current_win() == self.win.win then
     self:goto_main()
@@ -552,7 +628,7 @@ function M:update()
     return self:close()
   end
 
-  if self.opts.auto_open and not is_open and count > 0 then
+  if self.opts.auto_open and not self.hidden and not is_open and count > 0 then
     self.win:open()
     is_open = true
   end
@@ -592,7 +668,7 @@ function M:filter(filter, opts)
   for _, section in ipairs(self.sections) do
     section.filter = filters
   end
-  self:refresh()
+  self:refresh({ explicit = false })
 end
 
 function M:header()
