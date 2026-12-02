@@ -46,7 +46,7 @@ with a lot of new features and improvements:
 
 - Neovim >= 0.9.2
 - Neovim >= 0.10.0 **OR** the `markdown` and `markdown_inline` [nvim-treesitter](https://github.com/nvim-treesitter/nvim-treesitter) parsers
-- Properly configured Neovim LSP client
+- LSP modes such as references and document symbols need an attached language server that supports the requested operation.
 - [nvim-web-devicons](https://github.com/nvim-tree/nvim-web-devicons) is optional to enable file icons
 - a theme with properly configured highlight groups for Neovim Diagnostics
 - a [patched font](https://www.nerdfonts.com/) for the default severity and fold icons
@@ -59,8 +59,8 @@ Install the plugin with your preferred package manager:
 
 ```lua
 {
-  "folke/trouble.nvim",
-  opts = {}, -- for default options, refer to the configuration section for custom setup.
+  "abhi-k9/trouble.nvim",
+  opts = {}, -- Calls setup() with the defaults.
   cmd = "Trouble",
   keys = {
     {
@@ -96,6 +96,25 @@ Install the plugin with your preferred package manager:
   },
 }
 ```
+
+With another package manager, load the plugin and call `require("trouble").setup({})`
+in your Neovim configuration to register the `:Trouble` command.
+
+## Quick start
+
+Try Trouble with a Lua file bundled with Neovim. From inside Neovim, run these commands
+one at a time. The first fills the quickfix list with matches for `function`.
+The second opens that list in Trouble and moves the cursor into it.
+
+```vim
+:vimgrep /function/j $VIMRUNTIME/lua/vim/inspect.lua
+:Trouble qflist focus=true
+```
+
+Move to a match and press `<CR>` to visit its location. On a file heading,
+`<CR>` toggles the fold. Press `?` inside the Trouble window to see its active
+mappings, or `q` to close it. Use `:Trouble resume` in the same tab to return
+to the list.
 
 ## ⚙️ Configuration
 
@@ -316,16 +335,19 @@ local defaults = {
 
 </details>
 
-Make sure to check the [Examples](/docs/examples.md)!
+For window layouts and custom modes, see the [examples](docs/examples.md) or
+open `:help trouble.nvim-examples.txt` in Neovim.
 
 ## 🚀 Usage
 
 ### Commands
 
-The **Trouble** command is a wrapper around the **Trouble** API.
-It can do anything the regular API can do.
-
-- `Trouble [mode] [action] [options]`
+Run `:Trouble` to choose a mode interactively, or use
+`:Trouble [mode] [action] [options]`. A mode selects the results to show.
+The default action is `open`, so `:Trouble diagnostics` displays diagnostics
+already reported to Neovim. Add `filter.buf=0` to limit them to the current
+editor buffer. Press `<Tab>` while typing a command to complete modes, actions,
+and option names.
 
 Some examples:
 
@@ -371,17 +393,17 @@ Modes:
 - **symbols**: document symbols
 - **telescope**: Telescope results previously opened with `require('trouble.sources.telescope').open()`.
 - **telescope_files**: Telescope results previously opened with `require('trouble.sources.telescope').open()`.
+- **workspace_diagnostics**: Workspace Diagnostics
 
 <!-- modes:end -->
 
-Use `:Trouble resume` to restore the last closed result list in the current tab.
-Map the `jump_hide` action to visit a result and hide its list.
-
-Use `:Trouble workspace_diagnostics` on Neovim 0.12+ to pull diagnostics from supporting language servers. Press `r` in the view to request an update.
+For a mapping that hides the list after a jump, see [Resume a result list](docs/examples.md#resume-a-result-list).
+On Neovim 0.12+, use [workspace diagnostics](docs/examples.md#pull-workspace-diagnostics)
+to request results from a language server that supports workspace diagnostic pulls.
 
 ### Filters
 
-Please refer to the [filter docs](docs/filter.md) for more information examples on filters.
+See the [filter guide](docs/filter.md) for field matches, combinations, and custom filter functions.
 
 ### API
 
@@ -405,6 +427,10 @@ require("trouble").open(opts)
 ---@param opts? trouble.Mode|string
 ---@return trouble.View?
 require("trouble").close(opts)
+
+-- Focus the most recently closed Trouble view in this tab and restore its cursor.
+---@return trouble.View? view The saved view, or nil if this tab has no saved view.
+require("trouble").resume()
 
 -- Toggle the view with the given mode.
 ---@param opts? trouble.Mode|string
@@ -436,7 +462,7 @@ require("trouble").statusline(opts)
 ---@return trouble.View
 require("trouble").cancel(opts)
 
--- Open the preview
+-- Remove the selected nodes from the view and pause automatic refresh.
 ---@param opts? trouble.Mode | { new? : boolean } | string
 ---@return trouble.View
 require("trouble").delete(opts)
@@ -536,6 +562,11 @@ require("trouble").fold_update_all(opts)
 ---@return trouble.View
 require("trouble").help(opts)
 
+-- Hide this view until resumed.
+---@param opts? trouble.Mode | { new? : boolean } | string
+---@return trouble.View
+require("trouble").hide(opts)
+
 -- Dump the item to the console
 ---@param opts? trouble.Mode | { new? : boolean } | string
 ---@return trouble.View
@@ -550,6 +581,11 @@ require("trouble").jump(opts)
 ---@param opts? trouble.Mode | { new? : boolean } | string
 ---@return trouble.View
 require("trouble").jump_close(opts)
+
+-- Jump to the selected item and hide its view.
+---@param opts? trouble.Mode | { new? : boolean } | string
+---@return trouble.View
+require("trouble").jump_hide(opts)
 
 -- Jump to the item if on an item, otherwise do nothing
 ---@param opts? trouble.Mode | { new? : boolean } | string
@@ -591,7 +627,7 @@ require("trouble").next(opts)
 ---@return trouble.View
 require("trouble").prev(opts)
 
--- Open the preview
+-- Open the preview for the selected item, or close the current preview.
 ---@param opts? trouble.Mode | { new? : boolean } | string
 ---@return trouble.View
 require("trouble").preview(opts)

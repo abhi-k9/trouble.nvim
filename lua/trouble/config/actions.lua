@@ -34,7 +34,7 @@ local M = {
   focus = function(self)
     self.win:focus()
   end,
-  -- Open the preview
+  -- Open the preview for the selected item, or close the current preview.
   preview = function(self, ctx)
     local Preview = require("trouble.view.preview")
     if Preview.is_open() then
@@ -43,7 +43,7 @@ local M = {
       self:preview(ctx.item)
     end
   end,
-  -- Open the preview
+  -- Remove the selected nodes from the view and pause automatic refresh.
   delete = function(self)
     local enabled = self.opts.auto_refresh
     self:delete()
