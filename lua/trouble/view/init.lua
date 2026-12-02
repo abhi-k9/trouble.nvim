@@ -571,6 +571,8 @@ function M.resume()
   local view = saved.view
   view.hidden = false
   if not view:is_open() then
+    -- Reuse the saved sections and folds. A normal view:open() would fetch
+    -- the source again, which may now point to a different quickfix list.
     view.win:open()
     M.render(view)
     vim.api.nvim_win_call(view.win.win, function()

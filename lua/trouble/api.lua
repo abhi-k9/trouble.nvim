@@ -82,7 +82,8 @@ function M.close(opts)
   end
 end
 
--- Restore the last closed result set in the current tab.
+-- Focus the most recently closed Trouble view in this tab and restore its cursor.
+---@return trouble.View? view The saved view, or nil if this tab has no saved view.
 function M.resume()
   return View.resume()
 end

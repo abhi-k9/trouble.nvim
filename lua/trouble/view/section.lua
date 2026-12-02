@@ -77,6 +77,8 @@ function M:refresh(opts)
         ctx.sort = self.section.sort
       end
       self.finder(function(items, sorted)
+        -- A source can reply after cancellation or timeout. Only the current
+        -- request may replace the items and tree displayed by this section.
         if refresh_id ~= self.refresh_id then
           return resolve(self)
         end

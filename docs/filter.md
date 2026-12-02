@@ -2,9 +2,10 @@
 
 ## Examples
 
-A simple filter is a table whose keys are item attributes.
-The following filter keeps items with attribute `buf = 0` **and** `ft = 'lua'`,
-i.e., diagnostics with severity error to the current buffer when its filetype is `lua`.
+Add the following mode to your Trouble setup options, then run
+`:Trouble my_diagnostics` from a Lua buffer. A table filter requires every
+field to match. Here `buf = 0` selects the current editor buffer and
+`ft = 'lua'` matches its filetype. Diagnostics of every severity are included.
 
 ```lua
 {

@@ -169,11 +169,24 @@ vim.api.nvim_create_autocmd("BufRead", {
 
 Use `:Trouble resume` to reopen the last closed Trouble panel in the current tab.
 It restores the items, filters, folds, and cursor position. To jump to a result
-and hide the panel, map a Trouble key to `jump_hide`. The `hide` action also
-pauses automatic opening until the view is resumed.
+and hide the panel, add this mapping to your Trouble setup options (the
+`opts` table in lazy.nvim).
+
+```lua
+{
+  keys = { ["<leader>h"] = "jump_hide" },
+}
+```
+
+With the cursor on a result in Trouble, press `<leader>h` to visit it. If the
+view has `auto_open` enabled, hiding it also pauses automatic opening until
+you resume it. In Lua, call `require("trouble").resume()`.
 
 ## Pull workspace diagnostics
 
 Use `:Trouble workspace_diagnostics` with Neovim 0.12 or newer and a language
-server that supports workspace diagnostic pulls. Opening the panel or pressing
-`r` requests diagnostics. Published results appear as they arrive.
+server attached to the current buffer that supports workspace diagnostic pulls.
+The panel opens even when empty. It shows diagnostics already known to Neovim
+and updates as the server publishes results. Press `r` inside the panel to
+request another pull. To inspect diagnostics already reported by a linter or
+language server, use `:Trouble diagnostics`.
