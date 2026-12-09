@@ -138,6 +138,8 @@ function M:render(buf)
   vim.api.nvim_buf_clear_namespace(buf, M.ns, 0, -1)
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
 
+  -- Align extmarks and parser regions with byte offsets in the lines just
+  -- written. Display-cell widths are used separately for visual alignment.
   local regions = {} ---@type trouble.LangRegions
 
   for l, line in ipairs(self._lines) do
@@ -175,6 +177,8 @@ function M:render(buf)
     end
   end
   vim.bo[buf].modifiable = false
+  -- Highlighting is deferred. A later render can replace the buffer contents
+  -- before this callback runs, making these region coordinates obsolete.
   local changetick = vim.b[buf].changetick
 
   vim.schedule(function()

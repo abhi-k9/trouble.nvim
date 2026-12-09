@@ -12,6 +12,8 @@ describe("view interaction timers", function()
     end
     local View = require("trouble.view")
     local opts = require("trouble.config").get({ mode = "diagnostics" })
+    -- Compare with the editor's baseline to isolate handles allocated by the
+    -- view. Repeated close exercises cleanup after the window is already gone.
     local before = idle_timers()
     local view = View.new(opts)
     view:close()

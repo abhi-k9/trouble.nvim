@@ -2,6 +2,8 @@ local Spec = require("trouble.spec")
 
 describe("parses specs", function()
   it("parses a sort spec", function()
+    -- Reuse the same function object to check that normalization preserves
+    -- the custom sorter for the later sorting stage.
     local f1 = function() end
     ---@type ({input:trouble.Sort.spec, output:trouble.Sort})[]
     local tests = {

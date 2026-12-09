@@ -1,6 +1,8 @@
 local Cache = require("trouble.cache")
 local Util = require("trouble.util")
 
+-- Every source supplies the same cursor coordinates (one-based row, zero-based
+-- byte column). Keep provider-specific fields in item for filters and templates.
 ---@alias trouble.Pos {[1]:number, [2]:number}
 ---@class trouble.Range
 ---@field pos trouble.Pos
@@ -102,6 +104,8 @@ function M:__index(k)
     return item[k]
   end
 
+  -- Template keys can name nested fields such as symbol.name. Cache a resolved
+  -- path on this item because filters and renderers reuse the same lookup.
   local obj = self
 
   local start = 1

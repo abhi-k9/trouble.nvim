@@ -1,8 +1,8 @@
 local Diagnostics = require("trouble.sources.diagnostics")
 
 return {
-  -- Read the shared diagnostic cache on DiagnosticChanged. Issuing the LSP
-  -- pull separately keeps a published result from triggering another request.
+  -- DiagnosticChanged reads published results through get(). Only opening
+  -- the view or explicitly refreshing it should ask the LSP for more results.
   get = Diagnostics.get,
   request_refresh = function()
     if vim.lsp.buf.workspace_diagnostics then

@@ -172,7 +172,8 @@ function M.build(items, section)
   local root = M.new({ id = "$root" })
   local node_items = {} ---@type table<trouble.Node, trouble.Item[]>
 
-  -- create the group nodes
+  -- Limit visible nodes here. The section retains its complete filtered list
+  -- for callers of get_items(), even when the display is capped.
   for i, item in ipairs(items) do
     if section.max_items and i > section.max_items then
       break
@@ -212,6 +213,8 @@ end
 ---@param opts? {flatten?: boolean}
 function M.add_items(root, items, opts)
   opts = opts or {}
+  -- Allocate every node first. Sorting can put a child before its parent,
+  -- and filtering can leave the nearest surviving ancestor several levels up.
   local item_nodes = {} ---@type table<trouble.Item, trouble.Node>
   for _, item in ipairs(items) do
     item_nodes[item] = M.new({ item = item })

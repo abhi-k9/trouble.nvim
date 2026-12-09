@@ -35,6 +35,8 @@ describe("split size", function()
     end
   end
 
+  -- Opening a second split can redistribute the first one's space. Measure
+  -- both windows after the layout has been updated.
   for _, position in ipairs({ "bottom", "right" }) do
     it("keeps both " .. position .. " panels at their requested size", function()
       local measure = position == "bottom" and vim.api.nvim_win_get_height or vim.api.nvim_win_get_width

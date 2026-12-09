@@ -10,6 +10,8 @@ describe("references view lifecycle", function()
     vim.cmd("new")
     source_win, buf = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()
     vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "old", "new" })
+    -- Hold the source callbacks so each test controls the reply order without
+    -- depending on a language server or timing a network request.
     Source.get.references = function(reply)
       replies[#replies + 1] = reply
     end

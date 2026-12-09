@@ -5,6 +5,8 @@ local M = {}
 
 ---@param fn function
 function M.noautocmd(fn)
+  -- Save each caller's setting so nested calls unwind correctly, including
+  -- when a buffer or window operation raises an error.
   local ei = vim.o.eventignore
   vim.o.eventignore = "all"
   local ok, err = pcall(fn)
@@ -126,7 +128,9 @@ end
 
 ---@alias Throttle.opts {ms:number, debounce?:boolean, is_running?:fun():boolean}
 
--- throttle with trailing execution
+-- Keep the most recent arguments for a trailing call. Throttling preserves
+-- the pending deadline. Debouncing restarts the delay on each call while the
+-- callback is idle. Calls that arrive during execution are handled by finish().
 ---@generic T: fun()
 ---@param fn T
 ---@param opts? Throttle.opts
@@ -281,6 +285,8 @@ function M.get_lines(opts)
     return
   end
 
+  -- Mark each requested row once so sparse or duplicate requests can finish
+  -- as soon as the last needed line is read. Keys are one-based file rows.
   local todo = 0
   local ret = {} ---@type table<number, string|boolean>
   for _, r in ipairs(opts.rows or {}) do

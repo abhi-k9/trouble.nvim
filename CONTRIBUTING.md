@@ -1,0 +1,84 @@
+# Developing Trouble
+
+## Run the checkout
+
+From a shell, clone the fork and start Neovim with the checkout on its runtime path.
+This loads the code you edit here, even if you have another copy of Trouble installed.
+
+```sh
+git clone https://github.com/abhi-k9/trouble.nvim.git
+cd trouble.nvim
+nvim --clean --cmd 'lua vim.opt.runtimepath:prepend(vim.fn.getcwd())' \
+  -c 'lua require("trouble").setup({})'
+```
+
+Try a quickfix list built from the checkout itself. Run these two commands inside Neovim.
+
+```vim
+:vimgrep /function/j lua/trouble/command.lua
+:Trouble qflist focus=true
+```
+
+The panel groups matches under a file heading. Press `<CR>` on a match to jump
+to that line, or on the heading to fold its matches. Restart the same Neovim
+command after editing Lua so the next run loads your changes.
+
+## Follow one result through the code
+
+1. **Resolve the command.** Setup registers `:Trouble`. The command module
+   separates the mode and action from options such as `focus=true`, then calls
+   the same `open` function available to Lua callers. The API reuses a matching
+   view or creates one with the resolved mode options.
+   [Command](lua/trouble/command.lua) · [Configuration](lua/trouble/config/init.lua) · [API](lua/trouble/api.lua)
+2. **Fetch the matches.** The `qflist` mode names `qf.qflist` as its source.
+   The source registry resolves that name to `get.qflist` in the quickfix module.
+   Its getter reads Neovim's list, wraps valid entries in Trouble items and passes
+   them to the section's callback. Each item carries a jump position and its
+   original provider data. Rows start at one and byte columns start at zero.
+   [Source registry](lua/trouble/sources/init.lua) · [Quickfix source](lua/trouble/sources/qf.lua) · [Item](lua/trouble/item.lua)
+3. **Build the tree.** A section filters and sorts its items, then groups them
+   according to the mode. In this example each filename becomes a parent node.
+   The section keeps the full filtered list even when `max_items` limits the
+   display. Sources can answer asynchronously, so the section checks that a
+   reply still belongs to the current refresh before replacing the tree.
+   [Section](lua/trouble/view/section.lua) · [Tree](lua/trouble/tree.lua)
+4. **Render and jump.** The renderer formats visible nodes and records which
+   node belongs to each buffer row. Pressing `<CR>` looks up that row. The
+   `jump` action folds a group or sends a result's position to the editor window.
+   [Renderer](lua/trouble/view/render.lua) · [Actions](lua/trouble/config/actions.lua) · [View](lua/trouble/view/init.lua)
+
+## Choose where to make a change
+
+| If you want to change… | Start here |
+| --- | --- |
+| What a source collects | Find its getter in [sources/](lua/trouble/sources). For a new source, put a module on the runtime path under `lua/trouble/sources/`. Give it a mode in `config.modes` and a `get(cb, ctx)` that calls `cb(items)`, including `cb({})` for an empty result. |
+| Which results appear or how they are ordered | Start with the mode's `filter`, `sort` and `groups`. Their shorthand forms are expanded in [spec.lua](lua/trouble/spec.lua). See the [filter examples](docs/filter.md). |
+| How a row looks | Start with the mode's `format` string. [format.lua](lua/trouble/format.lua) resolves its fields into text and highlight groups. [view/text.lua](lua/trouble/view/text.lua) writes the text and applies highlights. |
+| What a key does | Find the key in [the defaults](lua/trouble/config/init.lua), then follow its action name into [actions.lua](lua/trouble/config/actions.lua). |
+
+## Run the tests
+
+Run the scripts from the repository root. Neovim 0.11.5 works with this test
+runner. The first run uses Git and curl to fetch lazy.nvim and test dependencies
+into the ignored `.tests/` directory. On Linux, building the Lua test tools
+requires Python 3, a C compiler, Make and the readline development headers
+(`libreadline-dev` on Debian and Ubuntu).
+
+```sh
+./scripts/test tests/parser_spec.lua
+./scripts/test
+```
+
+For changes involving asynchronous results, follow the test that holds source
+callbacks and delivers replies in either order. [View opening tests](tests/view_open_spec.lua)
+
+For changes spanning the public API, use the headless tests that exercise a
+complete workflow, such as hiding and resuming a quickfix list. [Result workflow tests](tests/result_workflows_spec.lua)
+
+## Update the user documentation
+
+Edit user-facing API descriptions beside their functions in `api.lua` and
+`config/actions.lua`. Run `./scripts/docs` to regenerate the marked configuration,
+mode, API and color blocks in the README, then review `git diff`. The generator
+reads those descriptions and the registered modes directly from the checkout.
+The `doc/` directory contains the Vim help rendered by panvimdoc.

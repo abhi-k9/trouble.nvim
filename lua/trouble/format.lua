@@ -218,6 +218,9 @@ function M.format(format, ctx)
       ret[#ret + 1] = { text = before, hl = hl }
     end
 
+    -- Within braces, | tries formatters in order until one returns segments.
+    -- {hl:Group} changes the running highlight, while {field:Group} applies
+    -- only to that field. A bare {hl} resets the running highlight.
     for _, field in Util.split(fields, "|") do
       ---@type string,string
       local field_name, field_hl = field:match("^(.-):(.+)$")

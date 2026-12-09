@@ -77,6 +77,8 @@ M.filters = {
 ---@param filter trouble.Filter
 ---@param ctx trouble.Filter.ctx
 function M.is(item, filter, ctx)
+  -- Lists combine predicates with AND. The named `any` and `not` filters
+  -- recurse through this function to compose alternatives and exclusions.
   if type(filter) == "table" and Util.islist(filter) then
     for _, f in ipairs(filter) do
       if not M.is(item, f, ctx) then
@@ -121,6 +123,8 @@ function M.filter(items, filter, ctx)
   if not filter or (type(filter) == "table" and vim.tbl_isempty(filter)) then
     return items, {}
   end
+  -- A top-level function transforms the whole list. A function inside a
+  -- filter table is a predicate on one item (see is above).
   if type(filter) == "function" then
     return filter(items)
   end

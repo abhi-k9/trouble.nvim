@@ -33,6 +33,8 @@ end
 
 function M.complete_opts()
   local candidates = {} ---@type string[]
+  -- Walk option maps to offer paths such as win.position=. List contents belong
+  -- to a single option and are supplied as its value.
   local stack = { { k = "", t = Config.get() } }
   while #stack > 0 do
     local top = table.remove(stack)
@@ -88,7 +90,8 @@ function M.parse(input)
   local modes = Config.modes()
   local actions = M.actions()
 
-  -- Args can be mode and/or action
+  -- The parser handles assignments. Resolve the remaining words here, once
+  -- source-defined modes and action names are available.
   for _, a in ipairs(ret.args) do
     if vim.tbl_contains(modes, a) then
       ret.mode = a

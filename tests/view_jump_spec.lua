@@ -10,6 +10,7 @@ describe("jump to a stale result", function()
     vim.api.nvim_buf_set_lines(target, 0, -1, false, { "first", "match" })
     item = Source.item({ buf = target, pos = { 2, 0 }, line = "match" })
     items, Source.items = Source.items, { item }
+    -- Simulate an edit between picker selection and the eventual jump.
     vim.api.nvim_buf_set_lines(target, 1, -1, false, {})
   end)
   after_each(function()

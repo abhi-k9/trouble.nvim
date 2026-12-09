@@ -165,6 +165,8 @@ function M.statusline(opts)
   local status = nil ---@type string?
   ---@cast opts trouble.Mode
 
+  -- A statusline owns a section and renderer just like a results window. Keep
+  -- its formatted string until the section reports new results.
   local s = Spec.section(opts)
   s.max_items = s.max_items or opts.max_items
   local section = Section.new(s, opts)
@@ -204,6 +206,7 @@ return setmetatable(M, {
     if k == "last_mode" then
       return nil
     end
+    -- Keymaps and Lua callers share the named actions in config/actions.lua.
     return M._action(k)
   end,
 })

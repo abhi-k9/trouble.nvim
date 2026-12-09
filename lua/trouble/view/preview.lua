@@ -83,6 +83,8 @@ function M.open(view, item, opts)
   if M.item() == item then
     return
   end
+  -- Moving within one file reuses the preview buffer and replaces its marks.
+  -- A different file needs a new buffer and its own close callback.
   if M.preview and M.preview.item.filename ~= item.filename then
     M.close()
   end

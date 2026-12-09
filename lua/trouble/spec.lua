@@ -1,3 +1,5 @@
+-- Turn user-facing mode, action, sort and group shorthands into the tables
+-- consumed by sections and views. Add new shorthand forms here.
 local Config = require("trouble.config")
 local Util = require("trouble.util")
 
@@ -114,6 +116,8 @@ function M.sections(mode)
   local ret = {} ---@type trouble.Section.opts[]
 
   if mode.sections then
+    -- Resolve each named section with the enclosing mode's options. Clear the
+    -- inherited section list so the child describes a single source.
     for _, s in ipairs(mode.sections) do
       ret[#ret + 1] = M.section(Config.get(mode, { sections = false }, s) --[[@as trouble.Mode]])
     end

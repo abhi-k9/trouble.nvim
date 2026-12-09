@@ -73,6 +73,8 @@ describe("throttle lifecycle", function()
     end, {
       ms = 10,
       is_running = function()
+        -- A permanently busy flag makes a polling implementation stall. The
+        -- promise settling must be enough to release the trailing call.
         checks = checks + 1
         return true
       end,

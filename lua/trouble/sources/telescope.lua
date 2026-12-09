@@ -2,7 +2,7 @@
 local Item = require("trouble.item")
 local Util = require("trouble.util")
 
----Represents an item in a Neovim quickfix/loclist.
+---Fields read from a Telescope picker entry.
 ---@class telescope.Item
 ---@field lnum? number The start line number for the item.
 ---@field col? number The column number where the item starts.
@@ -90,6 +90,8 @@ function M.add(prompt_bufnr, opts)
     return Util.error("No Telescope picker found?")
   end
 
+  -- Copy the marked entries while the picker still exists. With no marks,
+  -- the manager supplies every entry in the current results.
   if #picker:get_multi_selection() > 0 then
     for _, item in ipairs(picker:get_multi_selection()) do
       table.insert(M.items, M.item(item))

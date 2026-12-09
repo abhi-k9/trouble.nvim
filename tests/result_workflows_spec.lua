@@ -154,6 +154,8 @@ describe("workspace diagnostic ordering", function()
       vim.diagnostic.set(ns, buf, diagnostics)
     end
     local sort = Spec.sort({ "severity", "filename", "pos", "message" })
+    -- The ordinary sort is the reference for the cached workspace order.
+    -- Compare every item, including those beyond the default display limit.
     local function verify(count)
       local expected
       source.get(function(items)

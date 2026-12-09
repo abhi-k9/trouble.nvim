@@ -51,6 +51,8 @@ function M.report()
   return M.stats
 end
 
+-- Cache.symbols and similar names create shared caches on first access.
+-- Item.new instead calls Cache.new("item") for private data and shared stats.
 function M.__index(_, k)
   M[k] = M.new(k)
   return M[k]

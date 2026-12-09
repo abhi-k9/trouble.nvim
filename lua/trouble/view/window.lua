@@ -155,6 +155,8 @@ function M.new(opts)
     opts.size = opts.size or { width = 0.8, height = 0.8 }
     opts.position = type(opts.position) == "table" and opts.position or { 0.5, 0.5 }
   elseif opts.type == "main" then
+    -- A main-window preview is a full-size float over the editor. Closing
+    -- this overlay reveals the original buffer and window layout.
     opts.type = "float"
     opts.relative = "win"
     opts.position = { 0, 0 }
@@ -286,6 +288,8 @@ function M:mount_split(opts)
   if type(size) == "table" then
     size = size[dimension]
   end
+  -- The split axis determines the unit. Fractions use that same axis of
+  -- the parent, so a side panel scales with width and a bottom panel with height.
   if size <= 1 then
     size = math.floor(parent_size[dimension] * size)
   end

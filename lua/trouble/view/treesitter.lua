@@ -7,6 +7,8 @@ local ns = vim.api.nvim_create_namespace("trouble.treesitter")
 
 local TSHighlighter = vim.treesitter.highlighter
 
+-- One results buffer can contain snippets in several languages. For each
+-- redraw callback, activate each language's highlighter for its own regions.
 local function wrap(name)
   return function(_, win, buf, ...)
     if not M.cache[buf] then

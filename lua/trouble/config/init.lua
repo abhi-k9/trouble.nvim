@@ -263,6 +263,8 @@ end
 --- Should only be used by source to extend the default config.
 ---@param config trouble.Config
 function M.defaults(config)
+  -- Sources can load after setup. Keep the user's overrides when a source
+  -- supplies defaults for a mode the user has already configured.
   options = vim.tbl_deep_extend("force", config, options)
 end
 
@@ -307,6 +309,8 @@ function M.get(...)
       opts = { mode = opts }
     end
     if opts then
+      -- Insert each parent at the same index so base modes merge first. The
+      -- requested mode and the caller's explicit fields then take precedence.
       table.insert(all, opts)
       local idx = #all
       while opts.mode and not modes[opts.mode] do

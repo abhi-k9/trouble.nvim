@@ -7,6 +7,8 @@ describe("noautocmd", function()
   end
 
   before_each(function()
+    -- Start from an existing user preference to catch helpers that restore
+    -- eventignore to an empty string when the callback returns.
     original = vim.o.eventignore
     vim.o.eventignore = "BufEnter,WinEnter"
     calls = 0
