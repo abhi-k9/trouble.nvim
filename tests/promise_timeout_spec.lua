@@ -15,6 +15,8 @@ describe("promise deadlines", function()
   for _, outcome in ipairs({ "resolve", "reject" }) do
     it("releases the deadline when the source calls " .. outcome, function()
       local source = Promise.new(function() end)
+      -- Neovim owns other timers. Identify this wrapper's handle by comparing
+      -- snapshots and check that libuv eventually removes it.
       local before = timers()
       local wrapped = source:timeout(2000)
       local deadline

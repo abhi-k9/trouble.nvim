@@ -4,6 +4,8 @@ local uv = vim.uv or vim.loop
 describe("get_lines file descriptor ownership", function()
   local open, stat, read, close = uv.fs_open, uv.fs_fstat, uv.fs_read, uv.fs_close
   local closes
+  -- Stub the four filesystem calls so stat and read failures can be forced
+  -- independently and every close can be attributed to this fixture.
   before_each(function()
     closes = 0
     uv.fs_open = function()

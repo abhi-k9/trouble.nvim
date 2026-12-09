@@ -6,6 +6,7 @@ on:
 
 jobs:
   stale:
+    # The upstream maintainers run the scheduled issue and PR cleanup.
     if: contains(fromJSON('["folke", "LazyVim"]'), github.repository_owner)
     uses: folke/github/.github/workflows/stale.yml@main
     secrets: inherit

@@ -29,6 +29,8 @@ function M.new(opts, text_opts)
   ---@diagnostic disable-next-line: assign-type-mismatch
   local self = setmetatable(text, M)
   self.opts = opts
+  -- Redraws rebuild the node objects. Remember folds by ID so a refreshed
+  -- group can recover its state when clear() discards the previous row map.
   self._folded = {}
   self.foldenable = true
   self:clear()
@@ -175,7 +177,7 @@ end
 
 --- Returns the item and node at the given row.
 --- For a group, only the node is returned.
---- To get the group item used for formatting, use `node.items[1]`.
+--- The representative item used to format a group is available as `node.item`.
 ---@param row number
 function M:at(row)
   return self._locations[row] or {}
@@ -250,6 +252,8 @@ function M:item(node, section, indent)
     end
   end
 
+  -- Every continuation row points to the same node for cursor actions.
+  -- Navigation counts only first_line rows so multiline results count once.
   for r = row, self:row() do
     self._locations[r] = {
       first_line = r == row,

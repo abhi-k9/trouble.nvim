@@ -37,6 +37,8 @@ function M.register(name, source)
   return source
 end
 
+-- A dotted name such as qf.loclist selects a getter from the qf module.
+-- Return the module too so callers can use its preview or refresh hooks.
 ---@param source string
 function M.get(source)
   local parent, child = source:match("^(.-)%.(.*)$")
@@ -50,6 +52,7 @@ function M.get(source)
   return (child and s.get[child] or s.get), s
 end
 
+-- Search the whole runtime path so other plugins can contribute sources.
 function M.load()
   local rtp = vim.api.nvim_get_runtime_file("lua/trouble/sources/*.lua", true)
   for _, file in ipairs(rtp) do

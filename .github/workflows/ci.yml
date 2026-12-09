@@ -11,4 +11,6 @@ jobs:
     secrets: inherit
     with:
       plugin: trouble.nvim
+      # The shared workflow compares this slug to github.repository before
+      # publishing generated docs or releases. Forks can still run the tests.
       repo: folke/trouble.nvim

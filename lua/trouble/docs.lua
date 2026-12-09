@@ -36,6 +36,8 @@ function M.modes()
   return { content = table.concat(lines, "\n") }
 end
 
+-- The README generator reads comments directly above public functions and
+-- action definitions. Keep their descriptions next to the definitions.
 ---@return ReadmeBlock
 function M.api()
   local lines = vim.split(LazyUtil.read_file("lua/trouble/api.lua"), "\n")

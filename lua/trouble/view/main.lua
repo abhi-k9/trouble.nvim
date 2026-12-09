@@ -9,6 +9,8 @@ local Preview = require("trouble.view.preview")
 local M = {}
 M._main = nil ---@type trouble.Main?
 
+-- Track the last editing window so a source still sees its file and cursor
+-- when the user focuses Trouble. Pinned views pass their saved window to get().
 function M.setup()
   local group = vim.api.nvim_create_augroup("trouble.main", { clear = true })
   vim.api.nvim_create_autocmd({ "BufEnter", "WinEnter" }, {

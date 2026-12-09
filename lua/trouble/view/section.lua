@@ -7,6 +7,8 @@ local Sources = require("trouble.sources")
 local Tree = require("trouble.tree")
 local Util = require("trouble.util")
 
+-- A section owns one source query and its current items and tree. Notify the
+-- view through on_update so several sections can share one results window.
 ---@class trouble.Section
 ---@field section trouble.Section.opts
 ---@field source trouble.Source
@@ -73,6 +75,8 @@ function M:refresh(opts)
     end
     self:main_call(function(main)
       local ctx = { opts = self.opts, main = main }
+      -- A source can supply the final order when neither filter will reshape
+      -- its results. Passing sorted=true in the callback skips the local sort.
       if not self.section.filter and not self.filter then
         ctx.sort = self.section.sort
       end
@@ -122,6 +126,8 @@ function M:main_call(fn)
     return
   end
 
+  -- Sources can use buffer 0, the cursor and the window-local location list.
+  -- Run the getter in the editor context captured for this section.
   local current = {
     win = vim.api.nvim_get_current_win(),
     buf = vim.api.nvim_get_current_buf(),
@@ -174,6 +180,8 @@ function M:stop()
 end
 
 function M:listen()
+  -- Queued refreshes capture this table. Replacing it gives each listener a
+  -- distinct identity so callbacks from an earlier mount can be discarded.
   self.listener = {}
   local _self = Util.weak(self)
 

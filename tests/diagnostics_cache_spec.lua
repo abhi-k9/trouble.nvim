@@ -23,6 +23,8 @@ describe("diagnostics cache", function()
       diagnostics[index] = { lnum = 0, col = 0, code = index, message = "test" }
     end
     vim.diagnostic.set(first, buf, diagnostics)
+    -- Count items processed across all add_id calls. Reprocessing an expanding
+    -- batch would produce the right IDs while doing quadratic work.
     local visits = 0
     Item.add_id = function(items, fields)
       if items[1] and items[1].buf == buf then

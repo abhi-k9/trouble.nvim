@@ -21,8 +21,6 @@ M.config = {
     diagnostics = {
       desc = "diagnostics",
       events = { "DiagnosticChanged", "BufEnter", "BufWipeout" },
-      -- Trouble classic for other buffers,
-      -- but only if they are in the current directory
       source = "diagnostics",
       groups = {
         -- { format = "{hl:Special}󰚢 {hl} {hl:Title}Diagnostics{hl} {count}" },
@@ -67,6 +65,9 @@ M.config = {
   },
 }
 
+-- Positive keys hold one buffer's items. Key 0 is the combined unsorted list.
+-- `ordered` holds per-buffer severity buckets, and `workspace_order` caches
+-- their merge. Buffer changes invalidate both combined lists.
 ---@type table<number, trouble.Item[]>
 local cache = {}
 local ordered = {}
@@ -169,7 +170,8 @@ local default_sort = require("trouble.spec").sort(M.config.modes.diagnostics.sor
 ---@param cb trouble.Source.Callback
 ---@param ctx trouble.Source.ctx
 function M.get(cb, ctx)
-  -- PERF: pre-filter when possible
+  -- In a mode filter, buf=0 means the editor buffer that opened the view.
+  -- Resolve it before looking in the cache, where 0 means all buffers.
   local buf = type(ctx.opts.filter) == "table" and ctx.opts.filter.buf or nil
 
   if buf == 0 then

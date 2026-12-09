@@ -95,6 +95,8 @@ end
 M._fixed = {} ---@type table<string, string>
 ---@param sl string
 function M.fix_statusline(sl, statusline_hl)
+  -- Statuslines can have a different background from the Trouble window.
+  -- Reuse derived groups across redraws and discard them on ColorScheme.
   local bg = vim.api.nvim_get_hl(0, { name = statusline_hl, link = false })
   bg = bg and bg.bg or nil
 

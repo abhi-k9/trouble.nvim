@@ -1,6 +1,8 @@
 local M = {}
 local uv = vim.loop or vim.uv
 
+-- Cooperative coroutines share this many milliseconds per scheduler tick.
+-- A task gives others a turn at yield points, then rejoins the end of the queue.
 M.budget = 1
 local Scheduler = {}
 Scheduler._queue = {}

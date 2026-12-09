@@ -30,6 +30,8 @@ function P.new(executor)
       for _, cb in ipairs(self.queue) do
         cb()
       end
+      -- Give callers the rest of this tick to attach a rejection handler,
+      -- including when the executor rejects before new() returns.
       if state == "rejected" and not self.has_next then
         local bt = debug.traceback()
         vim.schedule(function()
@@ -121,6 +123,8 @@ function P:is_pending()
   return self.state == "pending"
 end
 
+-- Race the source against a deadline. Only the wrapper times out, so a slow
+-- source can still reply. Both outcomes release the same timer handle.
 function P:timeout(ms)
   return P.new(function(resolve, reject)
     local timer = (vim.uv or vim.loop).new_timer()

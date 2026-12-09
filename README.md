@@ -116,6 +116,9 @@ Move to a match and press `<CR>` to visit its location. On a file heading,
 mappings, or `q` to close it. Use `:Trouble resume` in the same tab to return
 to the list.
 
+To run this fork from a checkout, trace a quickfix result through the code, or
+run the tests, see the [contributor guide](CONTRIBUTING.md).
+
 ## ⚙️ Configuration
 
 ### Setup

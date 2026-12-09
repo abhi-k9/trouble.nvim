@@ -61,6 +61,8 @@ local severities = {
   N = vim.diagnostic.severity.HINT,
 }
 
+-- Quickfix is shared across windows. A location list belongs to the editor
+-- window, which Section:main_call makes current while invoking this getter.
 M.get = {
   qflist = function(cb)
     cb(M.get_list())
@@ -78,6 +80,8 @@ function M.get_list(opts)
 
   local ret = {} ---@type trouble.Item[]
   for _, item in pairs(list and list.items or {}) do
+    -- Quickfix uses one-based columns and zero for an unspecified position.
+    -- Pattern entries may acquire a line only after the file is loaded.
     local row = item.lnum == 0 and 1 or item.lnum
     local col = (item.col == 0 and 1 or item.col) - 1
     if item.lnum == 0 and item.pattern ~= "" and vim.api.nvim_buf_is_loaded(item.bufnr) then
@@ -101,6 +105,7 @@ function M.get_list(opts)
         source = "qf",
       })
     elseif #ret > 0 and ret[#ret].item.text and item.text then
+      -- Errorformat can emit continuation lines without a jump target.
       ret[#ret].item.text = ret[#ret].item.text .. "\n" .. item.text
     end
   end

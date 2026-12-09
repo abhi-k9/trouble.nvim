@@ -69,6 +69,8 @@ function M:extend(other)
   return self:clone():add(other)
 end
 
+-- Continuation rows extend a branch that still has siblings. After a final
+-- sibling, use spaces so the guide ends at the item's first line.
 function M:multi_line()
   local last = self:del()
   if last then

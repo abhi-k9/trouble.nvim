@@ -1,5 +1,7 @@
 local Util = require("trouble.util")
 
+-- View:action supplies the node under the cursor. A group heading has a node
+-- and a result row also has an item, which is what jump and preview consume.
 ---@alias trouble.Action.ctx {item?: trouble.Item, node?: trouble.Node, opts?: table}
 ---@alias trouble.ActionFn fun(view:trouble.View, ctx:trouble.Action.ctx)
 ---@alias trouble.Action {action: trouble.ActionFn, desc?: string, mode?: string}
@@ -178,6 +180,8 @@ local M = {
   end,
 }
 
+-- Generate the six keymap targets from the same fold implementation so the
+-- recursive variants differ only in how far they traverse the tree.
 for _, fold_action in ipairs({ "toggle", "open", "close" }) do
   for _, recursive in ipairs({ true, false }) do
     local desc = "Fold " .. fold_action .. " " .. (recursive and "recursive" or "")

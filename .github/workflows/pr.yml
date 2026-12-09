@@ -2,6 +2,7 @@ name: PR Title
 
 on:
   pull_request_target:
+    # Recheck the title when the author edits it after opening the PR.
     types:
       - opened
       - edited

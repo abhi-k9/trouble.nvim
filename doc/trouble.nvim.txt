@@ -139,6 +139,9 @@ Move to a match and press `<CR>` to visit its location. On a file heading,
 mappings, or `q` to close it. Use `:Trouble resume` in the same tab to return
 to the list.
 
+For checkout instructions, a quickfix walkthrough, and the test commands, see
+<https://github.com/abhi-k9/trouble.nvim/blob/main/CONTRIBUTING.md>.
+
 
 CONFIGURATION                             *trouble.nvim-trouble-configuration*
 

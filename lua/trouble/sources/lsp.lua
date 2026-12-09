@@ -5,6 +5,8 @@ local Item = require("trouble.item")
 local Promise = require("trouble.promise")
 local Util = require("trouble.util")
 
+-- LSP columns count units in each client's negotiated encoding. Trouble stores
+-- byte offsets for Neovim's cursor API. Probe once for the newer conversion API.
 local str_byteindex_new = pcall(vim.str_byteindex, "aa", "utf-8", 1)
 
 ---@param s string line to be indexed
@@ -54,8 +56,8 @@ M.config = {
       desc = "document symbols",
       events = {
         "BufEnter",
-        -- symbols are cached on changedtick,
-        -- so it's ok to refresh often
+        -- Cursor movement reuses the buffer's symbol cache. Text edits and
+        -- client attach/detach events invalidate it in setup().
         { event = "TextChanged", main = true },
         { event = "CursorMoved", main = true },
         { event = "LspAttach", main = true },
@@ -179,9 +181,12 @@ function M.get_locations(method, cb, ctx, opts)
     return ret
   end
 
+  -- Capture the request position now. A reply may arrive after the user has
+  -- moved to a different window or buffer.
   local origin = { cursor = cursor, filename = vim.fs.normalize(vim.api.nvim_buf_get_name(buf)) }
   local cache = Cache.locations.data
   local id
+  -- Execute commands every time since servers can use them to perform work.
   if method ~= "workspace/executeCommand" then
     id = vim.inspect({ method, buf, vim.api.nvim_buf_get_changedtick(buf), cursor, opts, ctx.opts.params })
     if cache[id] then
@@ -196,6 +201,8 @@ function M.get_locations(method, cb, ctx, opts)
       for _, resp in ipairs(results) do
         vim.list_extend(items, M.get_items(resp.client, resp.result, ctx.opts.params, origin))
       end
+      -- clear() replaces the backing table. A reply for the old table must
+      -- never repopulate the cache after an intervening edit.
       if id and Cache.locations.data == cache then
         Cache.locations[id] = items
       end
@@ -438,6 +445,8 @@ function M.results_to_items(client, results, default_uri)
     process(result)
   end
 
+  -- Convert all locations in a batch so symbols in the same file share one
+  -- line lookup. The second walk rebuilds parent links between Trouble items.
   local ranges = M.locations_to_ranges(client, locs)
 
   ---@param result lsp.ResultItem

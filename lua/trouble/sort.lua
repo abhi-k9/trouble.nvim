@@ -73,7 +73,8 @@ function M.sort(items, opts, ctx)
     keys[item] = item_keys
   end
 
-  -- sort items
+  -- A source may cache and share this list across views. Sort a copy and use
+  -- the input index to preserve the order of ties in Lua's unstable sort.
   items = vim.list_slice(items)
   table.sort(items, function(a, b)
     local ka = keys[a]

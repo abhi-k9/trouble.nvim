@@ -45,13 +45,15 @@ describe("Input is parsed correctly", function()
       input = [[win.position="right" win.relative="win"]],
       expected = { opts = { win = { position = "right", relative = "win" } }, errors = {}, args = {} },
     },
+    -- Assignments run left to right. Setting a replaces its entire subtree,
+    -- and a later dotted assignment can turn a scalar back into a table.
     {
       input = [[a.b="c" a = "b"]],
-      expected = { opts = { a = "b" }, errors = {}, args = {} }, -- This test is tricky as it will overwrite the first value of 'a'
+      expected = { opts = { a = "b" }, errors = {}, args = {} },
     },
     {
       input = [[a="b" a.b="c"]],
-      expected = { opts = { a = { b = "c" } }, errors = {}, args = {} }, -- This test is tricky as it will overwrite the first value of 'a'
+      expected = { opts = { a = { b = "c" } }, errors = {}, args = {} },
     },
     {
       input = [[a_b = 1]],

@@ -32,6 +32,8 @@ function M.parse(input)
     return ret
   end
   input = options
+  -- Parse the option tail as Lua so spaces inside strings and nested tables
+  -- stay part of the value (for example, filter={buf=0, severity=1}).
   local parser = vim.treesitter.get_string_parser(input, "lua")
   parser:parse()
   local query = vim.treesitter.query.parse(
@@ -59,6 +61,7 @@ function M.parse(input)
     elseif capture == "value" then
       table.insert(lines, ("dotset(opts, %q, %s)"):format(name, text))
     elseif capture == "global" then
+      -- Bare names in values are shorthand for strings, as in win.position=left.
       env[text] = text
     elseif capture == "error" then
       table.insert(ret.errors, text)

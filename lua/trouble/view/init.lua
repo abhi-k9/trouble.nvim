@@ -27,6 +27,8 @@ local Window = require("trouble.view.window")
 local M = {}
 M.__index = M
 local _idx = 0
+-- Creation order lets the API find the newest matching view. Weak keys allow
+-- discarded views to be collected once their window and callbacks release them.
 ---@type table<trouble.View, number>
 M._views = setmetatable({}, { __mode = "k" })
 
@@ -35,6 +37,7 @@ M._auto = {}
 
 ---@type table<string, trouble.Render.Location>
 M._last = {}
+-- Keep the last closed view and its scroll position per tab for :Trouble resume.
 local hidden = {}
 vim.api.nvim_create_autocmd("TabClosed", {
   group = vim.api.nvim_create_augroup("trouble.resume", { clear = true }),
@@ -295,6 +298,8 @@ function M:jump(item, opts)
       return Util.warn("Quickfix pattern no longer matches " .. item.filename)
     end
   end
+  -- Results can outlive their target line. Validate before splitting the
+  -- editor so a failed jump leaves the user's layout intact.
   if pos[1] > vim.api.nvim_buf_line_count(item.buf) then
     Util.warn(("Line %d is outside %s"):format(item.pos[1], item.filename))
     return
@@ -528,6 +533,8 @@ function M:open()
     return self
   end
   local source = self:main().win
+  -- Record the originating window while sources reply. A second open can
+  -- reuse this view, and close can invalidate the pending open before it mounts.
   self.opening_win = source
   local opening = Promise.new(function() end)
   self.first_update = opening
@@ -621,7 +628,8 @@ function M:flatten()
   return ret
 end
 
--- called when results are updated
+-- Sections call update after fetching. Decide whether the result count should
+-- open or close the panel before asking the renderer to rebuild its rows.
 function M:update()
   local is_open = self.win:valid()
   local count = self:count()
@@ -698,7 +706,8 @@ function M:format(template, data)
   return Format.format(template, { item = data, opts = self.opts })
 end
 
--- render the results
+-- Capture the old row's node before rebuilding the row map. Sorting, grouping
+-- or folding can move that node to a different row on this render.
 function M:render()
   if not self.win:valid() then
     return

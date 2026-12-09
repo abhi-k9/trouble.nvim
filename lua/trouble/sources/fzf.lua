@@ -1,7 +1,7 @@
 ---@diagnostic disable: inject-field
 local Item = require("trouble.item")
 
----Represents an item in a Neovim quickfix/loclist.
+---Fields returned by fzf-lua's entry_to_file for a selected result.
 ---@class fzf.Item
 ---@field stripped string the fzf item without any highlighting.
 ---@field bufnr? number The buffer number of the item.
@@ -107,6 +107,8 @@ function M.open(selected, fzf_opts, opts)
   M.add(selected, fzf_opts, opts)
 end
 
+-- fzf runs this prefix in its shell before handing the selection to Lua.
+-- With no marked rows, its select-all action makes a smart open include every match.
 local smart_prefix = require("trouble.util").is_win() and "transform(IF %FZF_SELECT_COUNT% LEQ 0 (echo select-all))"
   or "transform([ $FZF_SELECT_COUNT -eq 0 ] && echo select-all)"
 
