@@ -14,3 +14,21 @@ jobs:
       # The shared workflow compares this slug to github.repository before
       # publishing generated docs or releases. Forks can still run the tests.
       repo: folke/trouble.nvim
+
+  compatibility:
+    name: Neovim ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [v0.12.0, v0.13.0]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: folke/github/neovim@main
+        with:
+          version: ${{ matrix.version }}
+      - name: Install test dependencies
+        run: sudo apt-get update && sudo apt-get install -y libreadline-dev
+      - run: ./scripts/test
