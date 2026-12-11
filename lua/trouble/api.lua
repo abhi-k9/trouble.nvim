@@ -1,9 +1,6 @@
-local Actions = require("trouble.config.actions")
 local Config = require("trouble.config")
 local Util = require("trouble.util")
 local View = require("trouble.view")
-
----@alias trouble.ApiFn fun(opts?: trouble.Config|string): trouble.View
 
 ---@class trouble.api: trouble.actions
 local M = {}

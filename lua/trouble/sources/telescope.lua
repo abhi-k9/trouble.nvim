@@ -92,8 +92,9 @@ function M.add(prompt_bufnr, opts)
 
   -- Copy the marked entries while the picker still exists. With no marks,
   -- the manager supplies every entry in the current results.
-  if #picker:get_multi_selection() > 0 then
-    for _, item in ipairs(picker:get_multi_selection()) do
+  local selected = picker:get_multi_selection()
+  if #selected > 0 then
+    for _, item in ipairs(selected) do
       table.insert(M.items, M.item(item))
     end
   else
@@ -101,7 +102,6 @@ function M.add(prompt_bufnr, opts)
       table.insert(M.items, M.item(item))
     end
   end
-  -- Item.add_text(M.items, { mode = "after" })
 
   vim.schedule(function()
     require("telescope.actions").close(prompt_bufnr)

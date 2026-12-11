@@ -1,15 +1,12 @@
 -- Turn user-facing mode, action, sort and group shorthands into the tables
 -- consumed by sections and views. Add new shorthand forms here.
 local Config = require("trouble.config")
-local Util = require("trouble.util")
 
 ---@alias trouble.SorterFn fun(item: trouble.Item): any?
 
 ---@alias trouble.Sort.spec string|trouble.SorterFn|(string|trouble.SorterFn|trouble.Filter.spec)[]
 ---@alias trouble.Filter.spec table<string, any>|fun(items: trouble.Item[]): trouble.Item[]
 ---@alias trouble.Group.spec string|string[]|{format?:string}
-
----@alias trouble.Sections.spec (trouble.Section.spec|string)[]
 
 ---@class trouble.Section.spec
 ---@field source string
@@ -54,7 +51,7 @@ local Util = require("trouble.util")
 
 local M = {}
 
----@param spec trouble.Section.spec|string
+---@param spec trouble.Section.spec
 ---@return trouble.Section.opts
 function M.section(spec)
   local groups = type(spec.groups) == "string" and { spec.groups } or spec.groups
@@ -132,7 +129,7 @@ end
 ---@param spec trouble.Sort.spec
 ---@return trouble.Sort[]
 function M.sort(spec)
-  spec = type(spec) == "table" and Util.islist(spec) and spec or { spec }
+  spec = type(spec) == "table" and vim.islist(spec) and spec or { spec }
   ---@cast spec (string|trouble.SorterFn|trouble.Filter.spec)[]
   local fields = {} ---@type trouble.Sort[]
   for f, field in ipairs(spec) do

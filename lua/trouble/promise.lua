@@ -97,7 +97,7 @@ function P:next(on_fulfilled, on_rejected)
     table.insert(self.queue, handle)
   end
 
-  self.has_next = true -- self.has_rejection_handler or (on_rejected ~= nil)
+  self.has_next = true
   return next
 end
 
@@ -158,12 +158,6 @@ function M.resolve(value)
   end)
 end
 
-function M.reject(reason)
-  return P.new(function(_, reject)
-    reject(reason)
-  end)
-end
-
 ---@param promises trouble.Promise[]
 function M.all(promises)
   return P.new(function(resolve, reject)
@@ -184,34 +178,6 @@ function M.all(promises)
   end)
 end
 
----@param promises trouble.Promise[]
-function M.all_settled(promises)
-  return P.new(function(resolve)
-    local results = {}
-    local pending = #promises
-    if pending == 0 then
-      return resolve(results)
-    end
-    for i, promise in ipairs(promises) do
-      promise:next(function(value)
-        results[i] = { status = "fulfilled", value = value }
-        pending = pending - 1
-        if pending == 0 then
-          resolve(results)
-        end
-      end, function(reason)
-        results[i] = { status = "rejected", reason = reason }
-        pending = pending - 1
-        if pending == 0 then
-          resolve(results)
-        end
-      end)
-    end
-  end)
-end
-
 M.new = P.new
-
--- M.new(function() end):timeout(1000)
 
 return M

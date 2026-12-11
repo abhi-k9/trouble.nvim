@@ -30,8 +30,6 @@ function M.try(fn, opts)
   end
 end
 
-M.islist = vim.islist
-
 ---@alias NotifyOpts {level?: number, title?: string, once?: boolean, id?:string}
 
 ---@type table<string, any>
@@ -320,30 +318,12 @@ end
 --- Calling the returned function will return the object if it has not been garbage collected.
 ---@generic T: table
 ---@param obj T
----@return T|fun():T?
+---@return fun():T?
 function M.weak(obj)
-  local weak = { _obj = obj }
-  ---@return table<any, any>
-  local function get()
-    local ret = rawget(weak, "_obj")
-    return ret == nil and error("Object has been garbage collected", 2) or ret
+  local weak = setmetatable({ obj }, { __mode = "v" })
+  return function()
+    return weak[1]
   end
-  local mt = {
-    __mode = "v",
-    __call = function(t)
-      return rawget(t, "_obj")
-    end,
-    __index = function(_, k)
-      return get()[k]
-    end,
-    __newindex = function(_, k, v)
-      get()[k] = v
-    end,
-    __pairs = function()
-      return pairs(get())
-    end,
-  }
-  return setmetatable(weak, mt)
 end
 
 return M

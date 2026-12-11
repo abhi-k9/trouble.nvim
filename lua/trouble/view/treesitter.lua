@@ -14,7 +14,7 @@ local function wrap(name)
     if not M.cache[buf] then
       return false
     end
-    for _, hl in pairs(M.cache[buf] or {}) do
+    for _, hl in pairs(M.cache[buf]) do
       if hl.enabled then
         TSHighlighter.active[buf] = hl.highlighter
         TSHighlighter[name](_, win, buf, ...)
@@ -59,12 +59,9 @@ function M.attach(buf, regions)
 end
 
 ---@param buf number
----@param lang? string
+---@param lang string
 function M._attach_lang(buf, lang, regions)
-  lang = lang or "markdown"
   lang = lang == "markdown" and "markdown_inline" or lang
-
-  M.cache[buf] = M.cache[buf] or {}
 
   if not M.cache[buf][lang] then
     local ok, parser = pcall(vim.treesitter.languagetree.new, buf, lang)
@@ -79,11 +76,10 @@ function M._attach_lang(buf, lang, regions)
       parser = parser,
       highlighter = TSHighlighter.new(parser),
     }
+  else
+    M.cache[buf][lang].parser:set_included_regions(vim.deepcopy(regions))
   end
   M.cache[buf][lang].enabled = true
-  local parser = M.cache[buf][lang].parser
-
-  parser:set_included_regions(vim.deepcopy(regions))
 end
 
 return M

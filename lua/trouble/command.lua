@@ -48,7 +48,7 @@ function M.complete_opts()
       end
       local kk = top.k .. k
       candidates[#candidates + 1] = kk:gsub("^%.", "") .. "="
-      if type(v) == "table" and not Util.islist(v) then
+      if type(v) == "table" and not vim.islist(v) then
         table.insert(stack, { k = kk, t = v })
       end
     end
@@ -78,8 +78,15 @@ function M.complete_opts()
 end
 
 function M.actions()
-  local actions = vim.tbl_keys(require("trouble.api"))
-  vim.list_extend(actions, vim.tbl_keys(require("trouble.config.actions")))
+  local builtins = require("trouble.config.actions")
+  local actions = vim.tbl_keys(builtins)
+  -- The API also implements close and refresh directly. Offer each public
+  -- command once and skip internal functions and state such as last_mode.
+  for name, fn in pairs(require("trouble.api")) do
+    if type(fn) == "function" and name:sub(1, 1) ~= "_" and not rawget(builtins, name) then
+      actions[#actions + 1] = name
+    end
+  end
   return actions
 end
 

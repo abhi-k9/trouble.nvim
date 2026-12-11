@@ -391,8 +391,9 @@ function M:map(key, fn, opts)
   self.keys[key] = opts.desc or key
   local weak_self = Util.weak(self)
   vim.keymap.set(mode, key, function()
-    if weak_self() then
-      return fn(weak_self())
+    local window = weak_self()
+    if window then
+      return fn(window)
     end
   end, opts)
 end

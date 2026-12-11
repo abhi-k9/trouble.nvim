@@ -1,4 +1,3 @@
-local Cache = require("trouble.cache")
 local Format = require("trouble.format")
 local Indent = require("trouble.view.indent")
 local Text = require("trouble.view.text")
@@ -12,14 +11,9 @@ local Util = require("trouble.util")
 ---@field foldlevel? number
 ---@field foldenable boolean
 ---@field max_depth number
----@field view trouble.View
 ---@field opts trouble.Config
 local M = setmetatable({}, Text)
 M.__index = M
-
----@class trouble.Render.opts: trouble.Text.opts
----@field indent? trouble.Indent.symbols
----@field formatters? table<string, trouble.Formatter>
 
 ---@param text_opts trouble.Text.opts
 ---@param opts trouble.Config
@@ -81,7 +75,7 @@ end
 ---@param opts {level?:number, add?:number}
 function M:fold_level(opts)
   self.foldenable = true
-  self.foldlevel = self.foldlevel or (self.max_depth - 1) or 0
+  self.foldlevel = self.foldlevel or (self.max_depth - 1)
   if opts.level then
     self.foldlevel = opts.level
   end
@@ -111,10 +105,8 @@ function M:fold_level(opts)
 end
 
 function M:clear()
-  Cache.langs:clear()
   self.max_depth = 0
   self._lines = {}
-  self.ts_regions = {}
   self._locations = {}
   self.root_nodes = {}
 end
@@ -157,7 +149,6 @@ function M:node(node, section, indent, is_last)
       or "middle"
     symbol = node:depth() == 1 and node:is_leaf() and "ws" or symbol
     indent:add(symbol)
-    -- self:item(node.item, node, section.groups[node.depth].format, true, indent)
     self:item(node, section, indent)
     indent:del()
   end
