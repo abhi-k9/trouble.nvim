@@ -44,7 +44,7 @@ with a lot of new features and improvements:
 
 ## ⚡️ Requirements
 
-- Neovim >= 0.12.0
+- Neovim 0.12 and 0.13 are supported. The minimum version is 0.12.0.
 - LSP modes such as references and document symbols need an attached language server that supports the requested operation.
 - [nvim-web-devicons](https://github.com/nvim-tree/nvim-web-devicons) is optional to enable file icons
 - a theme with properly configured highlight groups for Neovim Diagnostics
