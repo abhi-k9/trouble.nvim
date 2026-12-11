@@ -1,6 +1,6 @@
 describe("view interaction timers", function()
   it("creates no idle timers for movement or clicks", function()
-    local uv = vim.uv or vim.loop
+    local uv = vim.uv
     local function idle_timers()
       local count = 0
       uv.walk(function(handle)

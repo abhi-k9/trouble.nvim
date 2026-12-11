@@ -127,7 +127,7 @@ end
 -- source can still reply. Both outcomes release the same timer handle.
 function P:timeout(ms)
   return P.new(function(resolve, reject)
-    local timer = (vim.uv or vim.loop).new_timer()
+    local timer = vim.uv.new_timer()
     local function close_timer()
       if timer then
         timer:close()

@@ -58,8 +58,8 @@ command after editing Lua so the next run loads your changes.
 
 ## Run the tests
 
-Run the scripts from the repository root. Neovim 0.11.5 works with this test
-runner. The first run uses Git and curl to fetch lazy.nvim and test dependencies
+Run the scripts from the repository root. Use Neovim 0.12.0 or later. The first
+run uses Git and curl to fetch lazy.nvim and test dependencies
 into the ignored `.tests/` directory. On Linux, building the Lua test tools
 requires Python 3, a C compiler, Make and the readline development headers
 (`libreadline-dev` on Debian and Ubuntu).

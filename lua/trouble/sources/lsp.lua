@@ -5,26 +5,6 @@ local Item = require("trouble.item")
 local Promise = require("trouble.promise")
 local Util = require("trouble.util")
 
--- LSP columns count units in each client's negotiated encoding. Trouble stores
--- byte offsets for Neovim's cursor API. Probe once for the newer conversion API.
-local str_byteindex_new = pcall(vim.str_byteindex, "aa", "utf-8", 1)
-
----@param s string line to be indexed
----@param index integer UTF index
----@param encoding string utf-8|utf-16|utf-32| defaults to utf-16
----@return integer byte (utf-8) index of `encoding` index `index` in `line`
-local function get_line_col(s, index, encoding)
-  if str_byteindex_new then
-    return vim.str_byteindex(s, encoding, index, false)
-  elseif vim.str_byteindex then
-    ---@diagnostic disable-next-line: param-type-mismatch
-    return vim.str_byteindex(s, index, encoding == "utf-16")
-  elseif vim.lsp.util._str_byteindex then
-    return vim.lsp.util._str_byteindex(s, index, encoding)
-  end
-  error("No str_byteindex function available")
-end
-
 ---@class trouble.Source.lsp: trouble.Source
 ---@diagnostic disable-next-line: missing-fields
 local M = {}
@@ -126,33 +106,13 @@ function M.request(method, params, opts)
   opts = opts or {}
   local buf = vim.api.nvim_get_current_buf()
   ---@type vim.lsp.Client[]
-  local clients = {}
-
-  if opts.client then
-    clients = { opts.client }
-  else
-    if vim.lsp.get_clients then
-      clients = vim.lsp.get_clients({ method = method, bufnr = buf })
-    else
-      ---@diagnostic disable-next-line: deprecated
-      clients = vim.lsp.get_active_clients({ bufnr = buf })
-      ---@param client vim.lsp.Client
-      clients = vim.tbl_filter(function(client)
-        return client.supports_method(method)
-      end, clients)
-    end
-  end
+  local clients = opts.client and { opts.client } or vim.lsp.get_clients({ method = method, bufnr = buf })
 
   ---@param client vim.lsp.Client
   return Promise.all(vim.tbl_map(function(client)
     return Promise.new(function(resolve)
       local p = type(params) == "function" and params(client) or params --[[@as table]]
-      local request = vim.fn.has("nvim-0.11") == 0
-          and function(_, ...)
-            return client.request(...)
-          end
-        or client.request
-      request(client, method, p, function(err, result)
+      client:request(method, p, function(err, result)
         resolve({ client = client, result = result, err = err, params = p })
       end, buf)
     end)
@@ -510,8 +470,10 @@ function M.locations_to_ranges(client, locs)
       local range = loc.range or loc.targetSelectionRange
       local line = lines[range.start.line + 1] or ""
       local end_line = lines[range["end"].line + 1] or ""
-      local pos = { range.start.line + 1, get_line_col(line, range.start.character, client.offset_encoding) }
-      local end_pos = { range["end"].line + 1, get_line_col(end_line, range["end"].character, client.offset_encoding) }
+      -- LSP character offsets use the client encoding. Neovim cursors use byte columns.
+      local encoding = client.offset_encoding
+      local pos = { range.start.line + 1, vim.str_byteindex(line, encoding, range.start.character, false) }
+      local end_pos = { range["end"].line + 1, vim.str_byteindex(end_line, encoding, range["end"].character, false) }
       ret[loc] = {
         buf = buf,
         filename = filename,

@@ -97,7 +97,7 @@
             severity = vim.diagnostic.severity.ERROR, -- errors only
             -- limit to files in the current project
             function(item)
-              return item.filename:find((vim.loop or vim.uv).cwd(), 1, true)
+              return item.filename:find(vim.uv.cwd(), 1, true)
             end,
           },
         },
@@ -184,8 +184,8 @@ you resume it. In Lua, call `require("trouble").resume()`.
 
 ## Pull workspace diagnostics
 
-Use `:Trouble workspace_diagnostics` with Neovim 0.12 or newer and a language
-server attached to the current buffer that supports workspace diagnostic pulls.
+Use `:Trouble workspace_diagnostics` with a language server attached to the current buffer
+that supports workspace diagnostic pulls.
 The panel opens even when empty. It shows diagnostics already known to Neovim
 and updates as the server publishes results. Press `r` inside the panel to
 request another pull. To inspect diagnostics already reported by a linter or

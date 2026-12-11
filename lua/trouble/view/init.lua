@@ -54,7 +54,7 @@ vim.api.nvim_create_autocmd("TabClosed", {
 
 M.MOVING_DELAY = 4000
 
-local uv = vim.loop or vim.uv
+local uv = vim.uv
 
 ---@param opts trouble.Mode
 function M.new(opts)

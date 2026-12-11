@@ -1,5 +1,5 @@
 local Util = require("trouble.util")
-local uv = vim.uv or vim.loop
+local uv = vim.uv
 
 describe("get_lines file descriptor ownership", function()
   local open, stat, read, close = uv.fs_open, uv.fs_fstat, uv.fs_read, uv.fs_close

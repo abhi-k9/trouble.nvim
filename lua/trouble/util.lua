@@ -1,5 +1,5 @@
 local Config = require("trouble.config")
-local uv = vim.loop or vim.uv
+local uv = vim.uv
 
 local M = {}
 
@@ -30,7 +30,7 @@ function M.try(fn, opts)
   end
 end
 
-M.islist = vim.islist or vim.tbl_islist
+M.islist = vim.islist
 
 ---@alias NotifyOpts {level?: number, title?: string, once?: boolean, id?:string}
 

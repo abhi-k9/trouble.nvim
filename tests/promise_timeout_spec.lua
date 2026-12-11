@@ -1,5 +1,5 @@
 local Promise = require("trouble.promise")
-local uv = vim.uv or vim.loop
+local uv = vim.uv
 
 local function timers()
   local handles = {}
