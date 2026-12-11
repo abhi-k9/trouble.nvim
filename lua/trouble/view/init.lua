@@ -99,7 +99,7 @@ function M.new(opts)
   self.win = Window.new(self.opts.win)
   self.opts.win = self.win.opts
 
-  self.preview_win = Window.new(self.opts.preview) or nil
+  self.preview_win = Window.new(self.opts.preview)
 
   self.renderer = Render.new(self.opts, {
     padding = vim.tbl_get(self.opts.win, "padding", "left") or 0,
@@ -187,12 +187,10 @@ function M:on_mount()
     if not this then
       return true
     end
-    M._last[self.opts.mode or ""] = self:at()
-    if this.opts.auto_preview then
-      local loc = this:at()
-      if loc and loc.item then
-        preview(this, loc.item)
-      end
+    local loc = this:at()
+    M._last[this.opts.mode or ""] = loc
+    if this.opts.auto_preview and loc.item then
+      preview(this, loc.item)
     end
   end)
 
@@ -454,7 +452,7 @@ end
 function M:action(action, opts)
   action = Spec.action(action)
   self:wait(function()
-    local at = self:at() or {}
+    local at = self:at()
     action.action(self, {
       item = at.item,
       node = at.node,

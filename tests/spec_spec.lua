@@ -5,7 +5,7 @@ describe("parses specs", function()
     -- Reuse the same function object to check that normalization preserves
     -- the custom sorter for the later sorting stage.
     local f1 = function() end
-    ---@type ({input:trouble.Sort.spec, output:trouble.Sort})[]
+    ---@type ({input:trouble.Sort.spec, output:trouble.Sort[]})[]
     local tests = {
       {
         input = "foo",
@@ -36,18 +36,6 @@ describe("parses specs", function()
       {
         input = "foo",
         output = { fields = { "foo" }, format = "{foo}" },
-      },
-      {
-        input = "foo",
-        output = { fields = { "foo" }, format = "{foo}" },
-      },
-      {
-        input = { "foo", "bar" },
-        output = { fields = { "foo", "bar" }, format = "{foo} {bar}" },
-      },
-      {
-        input = { "foo", "bar" },
-        output = { fields = { "foo", "bar" }, format = "{foo} {bar}" },
       },
       {
         input = { "foo", "bar" },

@@ -7,7 +7,6 @@ function M.dotset(t, dotted_key, value)
   local keys = vim.split(dotted_key, ".", { plain = true })
   for i = 1, #keys - 1 do
     local key = keys[i]
-    t[key] = t[key] or {}
     if type(t[key]) ~= "table" then
       t[key] = {}
     end

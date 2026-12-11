@@ -81,7 +81,9 @@ function M.api()
   local names = vim.tbl_keys(Actions)
   table.sort(names)
 
-  local exclude = { "close" }
+  -- Only document actions exposed through the API's __index fallback here.
+  -- Methods defined directly on the API already have their own signatures.
+  local api = require("trouble.api")
 
   for _, k in ipairs(names) do
     local desc = comments[k] or k:gsub("_", " ")
@@ -96,7 +98,7 @@ function M.api()
       end, vim.split(desc, "\n")),
       "\n"
     )
-    if type(action) == "function" and not vim.tbl_contains(exclude, k) then
+    if type(action) == "function" and not rawget(api, k) then
       funcs[#funcs + 1] = ([[
 %s
 ---@param opts? trouble.Mode | { new? : boolean } | string
@@ -109,6 +111,5 @@ end
 
 M.update()
 print("Updated docs")
--- M.api()
 
 return M

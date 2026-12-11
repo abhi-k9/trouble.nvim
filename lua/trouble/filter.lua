@@ -1,5 +1,3 @@
-local Util = require("trouble.util")
-
 local M = {}
 
 ---@class trouble.ViewFilter.opts
@@ -43,17 +41,12 @@ M.filters = {
     local ft = item.buf and vim.bo[item.buf].filetype
     return ft and vim.tbl_contains(fts, ft) or false
   end,
-  range = function(item, buf, ctx)
+  range = function(item, _, ctx)
     local main = ctx.main
     if not main or (main.buf ~= item.buf) then
       return false
     end
-    local range = item.range --[[@as trouble.Range]]
-    if range then
-      return M.overlaps(main.cursor, range, { lines = true })
-    else
-      return M.overlaps(main.cursor, item, { lines = true })
-    end
+    return M.overlaps(main.cursor, item.range or item, { lines = true })
   end,
   ["not"] = function(item, filter, ctx)
     ---@cast filter trouble.Filter
@@ -79,7 +72,7 @@ M.filters = {
 function M.is(item, filter, ctx)
   -- Lists combine predicates with AND. The named `any` and `not` filters
   -- recurse through this function to compose alternatives and exclusions.
-  if type(filter) == "table" and Util.islist(filter) then
+  if type(filter) == "table" and vim.islist(filter) then
     for _, f in ipairs(filter) do
       if not M.is(item, f, ctx) then
         return false

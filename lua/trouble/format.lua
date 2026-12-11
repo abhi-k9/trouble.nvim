@@ -105,7 +105,7 @@ M.formatters = {
     }
   end,
   file_icon = function(ctx)
-    local item = ctx.item --[[@as Diagnostic|trouble.Item]]
+    local item = ctx.item
     local file = vim.fn.fnamemodify(item.filename, ":t")
     local ext = vim.fn.fnamemodify(item.filename, ":e")
     local icon, color = M.get_icon(file, ext)
@@ -168,7 +168,7 @@ M.formatters.severity = M.cached_formatter(M.formatters.severity, "severity")
 ---@param ctx trouble.Formatter.ctx
 function M.field(ctx)
   ---@type trouble.Format[]
-  local format = { { fi = ctx.field, text = vim.trim(tostring(ctx.item[ctx.field] or "")) } }
+  local format = {}
 
   local opts = ctx.opts
 
@@ -179,13 +179,14 @@ function M.field(ctx)
     if not result then
       return
     end
-    result = type(result) == "table" and Util.islist(result) and result or { result }
-    format = {}
+    result = type(result) == "table" and vim.islist(result) and result or { result }
     ---@cast result (string|trouble.Format)[]
     for _, f in ipairs(result) do
       ---@diagnostic disable-next-line: assign-type-mismatch
       format[#format + 1] = type(f) == "string" and { text = f } or f
     end
+  else
+    format[1] = { text = vim.trim(tostring(ctx.item[ctx.field] or "")) }
   end
   for _, f in ipairs(format) do
     f.hl = f.hl or M.default_hl(ctx.item.source, ctx.field)

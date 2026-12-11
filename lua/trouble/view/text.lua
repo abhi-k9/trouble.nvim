@@ -7,8 +7,6 @@ local Util = require("trouble.util")
 ---@field line? number line number in a multiline segment
 ---@field width? number
 
----@alias Extmark {hl_group?:string, col?:number, row?:number, end_col?:number}
-
 ---@class trouble.Text.opts
 ---@field padding? number
 ---@field multiline? boolean
@@ -17,7 +15,6 @@ local Util = require("trouble.util")
 ---@class trouble.Text
 ---@field _lines TextSegment[][]
 ---@field _col number
----@field _indents string[]
 ---@field _opts trouble.Text.opts
 local M = {}
 M.__index = M
@@ -37,10 +34,6 @@ function M.new(opts)
   self._col = 0
   self._opts = opts or {}
   self._opts.padding = self._opts.padding or 0
-  self._indents = {}
-  for i = 0, 100, 1 do
-    self._indents[i] = (" "):rep(i)
-  end
   return self
 end
 
@@ -149,8 +142,8 @@ function M:render(buf)
     for _, segment in ipairs(line) do
       local width = segment.width
       if segment.ts then
-        regions[segment.ts or ""] = regions[segment.ts] or {}
-        local ts_regions = regions[segment.ts or ""]
+        regions[segment.ts] = regions[segment.ts] or {}
+        local ts_regions = regions[segment.ts]
         local last_region = ts_regions[#ts_regions]
         if not last_region then
           last_region = {}

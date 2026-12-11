@@ -45,14 +45,6 @@ function M:indent()
   return new
 end
 
-function M:clone()
-  local new = setmetatable({}, M)
-  for k, v in pairs(self) do
-    new[k] = v
-  end
-  return new
-end
-
 ---@param other trouble.Indent.type
 function M:add(other)
   table.insert(self, self.symbols[other])
@@ -62,11 +54,6 @@ end
 ---@return SymbolSegment?
 function M:del()
   return table.remove(self)
-end
-
----@param other trouble.Indent.type
-function M:extend(other)
-  return self:clone():add(other)
 end
 
 -- Continuation rows extend a branch that still has siblings. After a final

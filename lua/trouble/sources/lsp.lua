@@ -47,7 +47,6 @@ M.config = {
         { "filename", format = "{file_icon} {filename} {count}" },
       },
       sort = { "filename", "pos", "text" },
-      -- sort = { { buf = 0 }, { kind = "Function" }, "filename", "pos", "text" },
       format = "{kind_icon} {symbol.name} {text:Comment} {pos}",
     },
     lsp_base = {
@@ -281,7 +280,6 @@ function M.call_hierarchy(cb, incoming)
         cb(items)
       end
     )
-  -- :catch(Util.error)
 end
 
 ---@param cb trouble.Source.Callback
@@ -301,7 +299,7 @@ end
 function M.get_items(client, locations, opts, origin)
   opts = opts or {}
   locations = locations or {}
-  locations = Util.islist(locations) and locations or { locations }
+  locations = vim.islist(locations) and locations or { locations }
   ---@cast locations (lsp.Location|lsp.LocationLink)[]
 
   locations = vim.list_slice(locations, 1, Config.max_items)
@@ -318,7 +316,6 @@ function M.get_items(client, locations, opts, origin)
     end, items)
   end
 
-  -- Item.add_text(items, { mode = "full" })
   return items
 end
 
@@ -378,7 +375,7 @@ end
 function M.results_to_items(client, results, default_uri)
   local items = {} ---@type trouble.Item[]
   local locs = {} ---@type lsp.Loc[]
-  local processed = {} ---@type table<lsp.ResultItem, {uri:string, loc:lsp.Loc, range?:lsp.Loc}>
+  local processed = {} ---@type table<lsp.ResultItem, {loc:lsp.Loc, range?:lsp.Loc}>
 
   ---@param result lsp.ResultItem
   local function process(result)
@@ -388,10 +385,10 @@ function M.results_to_items(client, results, default_uri)
     if not loc.uri then
       assert(loc.uri, "missing uri in result:\n" .. vim.inspect(result))
     end
-    -- the range enclosing this symbol. Useful to get the symbol of the current cursor position
+    -- Jump to the selection, but use the enclosing range for cursor tracking.
     ---@type lsp.Location?
     local range = result.range and { range = result.range, uri = uri } or nil
-    processed[result] = { uri = uri, loc = loc, range = range }
+    processed[result] = { loc = loc, range = range }
     locs[#locs + 1] = loc
     if range then
       locs[#locs + 1] = range
@@ -417,8 +414,6 @@ function M.results_to_items(client, results, default_uri)
     local item = M.range_to_item(client, ranges[loc])
     local id = { item.buf, item.pos[1], item.pos[2], item.end_pos[1], item.end_pos[2], item.kind }
     item.id = table.concat(id, "|")
-    -- item.text = nil
-    -- the range enclosing this symbol. Useful to get the symbol of the current cursor position
     item.range = range and ranges[range] or nil
     item.item.kind = M.symbol_kind(result.kind) or tostring(result.kind)
     item.item.symbol = result

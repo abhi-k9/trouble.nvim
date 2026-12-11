@@ -634,11 +634,6 @@ require("trouble").prev(opts)
 ---@return trouble.View
 require("trouble").preview(opts)
 
--- Refresh the trouble source
----@param opts? trouble.Mode | { new? : boolean } | string
----@return trouble.View
-require("trouble").refresh(opts)
-
 -- Toggle the preview
 ---@param opts? trouble.Mode | { new? : boolean } | string
 ---@return trouble.View

@@ -61,7 +61,7 @@ function M.new(section, opts)
   return self
 end
 
----@param opts? {update?: boolean, explicit?: boolean}
+---@param opts? {update?: boolean}
 function M:refresh(opts)
   self.refresh_id = self.refresh_id + 1
   local refresh_id = self.refresh_id
@@ -128,15 +128,7 @@ function M:main_call(fn)
 
   -- Sources can use buffer 0, the cursor and the window-local location list.
   -- Run the getter in the editor context captured for this section.
-  local current = {
-    win = vim.api.nvim_get_current_win(),
-    buf = vim.api.nvim_get_current_buf(),
-    cursor = vim.api.nvim_win_get_cursor(0),
-  }
-
-  if vim.deep_equal(current, main) then
-    fn(main)
-  elseif vim.api.nvim_win_get_buf(main.win) == main.buf then
+  if vim.api.nvim_win_get_buf(main.win) == main.buf then
     vim.api.nvim_win_call(main.win, function()
       fn(main)
     end)
