@@ -5,10 +5,6 @@ return {
   -- the view or explicitly refreshing it should ask the LSP for more results.
   get = Diagnostics.get,
   request_refresh = function()
-    if vim.lsp.buf.workspace_diagnostics then
-      vim.lsp.buf.workspace_diagnostics()
-    else
-      require("trouble.util").warn("Workspace diagnostic pulls require Neovim 0.12+", { once = true })
-    end
+    vim.lsp.buf.workspace_diagnostics()
   end,
 }

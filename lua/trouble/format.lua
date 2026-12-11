@@ -95,22 +95,14 @@ M.formatters = {
     end
     local name = Util.camel(vim.diagnostic.severity[severity]:lower())
     local sign = vim.fn.sign_getdefined("DiagnosticSign" .. name)[1]
-    if vim.fn.has("nvim-0.10.0") == 1 then
-      local config = vim.diagnostic.config() or {}
-      if config.signs == nil or type(config.signs) == "boolean" then
-        return { text = sign and sign.text or name:sub(1, 1), hl = "DiagnosticSign" .. name }
-      end
-      local signs = config.signs or {}
-      if type(signs) == "function" then
-        signs = signs(0, 0) --[[@as vim.diagnostic.Opts.Signs]]
-      end
-      return {
-        text = type(signs) == "table" and signs.text and signs.text[severity] or sign and sign.text or name:sub(1, 1),
-        hl = "DiagnosticSign" .. name,
-      }
-    else
-      return sign and { text = sign.text, hl = sign.texthl } or { text = name } or nil
+    local signs = vim.diagnostic.config().signs
+    if type(signs) == "function" then
+      signs = signs(0, 0) --[[@as vim.diagnostic.Opts.Signs]]
     end
+    return {
+      text = type(signs) == "table" and signs.text and signs.text[severity] or sign and sign.text or name:sub(1, 1),
+      hl = "DiagnosticSign" .. name,
+    }
   end,
   file_icon = function(ctx)
     local item = ctx.item --[[@as Diagnostic|trouble.Item]]

@@ -44,8 +44,7 @@ with a lot of new features and improvements:
 
 ## ⚡️ Requirements
 
-- Neovim >= 0.9.2
-- Neovim >= 0.10.0 **OR** the `markdown` and `markdown_inline` [nvim-treesitter](https://github.com/nvim-treesitter/nvim-treesitter) parsers
+- Neovim >= 0.12.0
 - LSP modes such as references and document symbols need an attached language server that supports the requested operation.
 - [nvim-web-devicons](https://github.com/nvim-tree/nvim-web-devicons) is optional to enable file icons
 - a theme with properly configured highlight groups for Neovim Diagnostics
@@ -401,7 +400,7 @@ Modes:
 <!-- modes:end -->
 
 For a mapping that hides the list after a jump, see [Resume a result list](docs/examples.md#resume-a-result-list).
-On Neovim 0.12+, use [workspace diagnostics](docs/examples.md#pull-workspace-diagnostics)
+Use [workspace diagnostics](docs/examples.md#pull-workspace-diagnostics)
 to request results from a language server that supports workspace diagnostic pulls.
 
 ### Filters

@@ -1,5 +1,5 @@
 local Util = require("trouble.util")
-local uv = vim.uv or vim.loop
+local uv = vim.uv
 
 local function active_checks()
   local count = 0

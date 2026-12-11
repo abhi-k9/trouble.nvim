@@ -70,7 +70,7 @@ The following filter **keeps** diagnostics for the current buffer **or** diagnos
           {
             severity = vim.diagnostic.severity.ERROR,
             function(item)
-              return item.filename:find((vim.loop or vim.uv).cwd(), 1, true)
+              return item.filename:find(vim.uv.cwd(), 1, true)
             end,
           },
         },

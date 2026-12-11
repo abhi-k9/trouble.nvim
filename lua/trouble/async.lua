@@ -1,5 +1,5 @@
 local M = {}
-local uv = vim.loop or vim.uv
+local uv = vim.uv
 
 -- Cooperative coroutines share this many milliseconds per scheduler tick.
 -- A task gives others a turn at yield points, then rejoins the end of the queue.
