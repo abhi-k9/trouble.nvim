@@ -72,9 +72,10 @@ with severity `INFO`
 
 THE ANY FILTER          *trouble.nvim-filter-advanced-examples-the-any-filter*
 
-The `any` filter provides logical disjunction. The following filter **keeps**
-diagnostics for the current buffer **or** diagnostics with severity `ERROR` for
-the current project.
+The `any` filter provides logical disjunction. Keep diagnostics for the current
+buffer and errors under the current working directory. `vim.fs.relpath` checks
+path boundaries, so a project named `app` does not include a sibling directory
+named `app-old`.
 
 >lua
     {
@@ -87,7 +88,7 @@ the current project.
               {
                 severity = vim.diagnostic.severity.ERROR,
                 function(item)
-                  return item.filename:find(vim.uv.cwd(), 1, true)
+                  return vim.fs.relpath(vim.fn.getcwd(), item.filename) ~= nil
                 end,
               },
             },

@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Ask a question
-    url: https://github.com/folke/trouble.nvim/discussions
-    about: Use Github discussions instead
+  - name: Configuration examples
+    url: https://github.com/abhi-k9/trouble.nvim/blob/main/docs/examples.md
+    about: Find examples of filters, window layouts and custom modes.
+  - name: Contributor guide
+    url: https://github.com/abhi-k9/trouble.nvim/blob/main/CONTRIBUTING.md
+    about: Run the fork locally and test a change.

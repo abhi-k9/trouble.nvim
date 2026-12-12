@@ -16,6 +16,7 @@ A pretty list for showing diagnostics, references, telescope results, quickfix a
 - quickfix list
 - location list
 - [Telescope](https://github.com/nvim-telescope/telescope.nvim) search results
+- [Snacks picker](https://github.com/folke/snacks.nvim/blob/main/docs/picker.md) results
 - [fzf-lua](https://github.com/ibhagwan/fzf-lua) results
 
 ## 📰 What's new?
@@ -116,7 +117,7 @@ mappings, or `q` to close it. Use `:Trouble resume` in the same tab to return
 to the list.
 
 To run this fork from a checkout, trace a quickfix result through the code, or
-run the tests, see the [contributor guide](CONTRIBUTING.md).
+run the tests, see the [contributor guide](https://github.com/abhi-k9/trouble.nvim/blob/main/CONTRIBUTING.md).
 
 ## ⚙️ Configuration
 
@@ -149,7 +150,7 @@ local defaults = {
   restore = true, -- restores the last location in the list when opening
   follow = true, -- Follow the current item
   indent_guides = true, -- show indent guides
-  max_items = 200, -- limit number of items that can be displayed per section
+  max_items = 200, -- display up to this many results per section after filtering and sorting
   multiline = true, -- render multi-line messages
   pinned = false, -- When pinned, the opened trouble window will be bound to the current buffer
   warn_no_results = true, -- show a warning when there are no results
@@ -403,6 +404,27 @@ For a mapping that hides the list after a jump, see [Resume a result list](docs/
 Use [workspace diagnostics](docs/examples.md#pull-workspace-diagnostics)
 to request results from a language server that supports workspace diagnostic pulls.
 
+### Working with results
+
+Commands and Lua actions target the current tab. For example, `:Trouble qflist
+toggle` in a second tab leaves the first tab's panel open. The underlying
+quickfix list is shared by Neovim. A location list belongs to its editor window.
+Use `:Trouble resume` to restore the most recently closed panel in this tab.
+
+`max_items` limits each section after filtering and sorting. With
+`:Trouble qflist max_items=10`, the panel shows up to ten matches.
+`require("trouble").get_items("qflist")` returns the complete filtered list,
+including matches beyond the limit and inside folds. A limit of one does
+not trigger `auto_jump` if the filter matched several items.
+
+Press `dd` on a result or group, or select rows in Visual mode and press
+`d`, to remove those results from this view. Trouble fills empty slots from
+the remaining matches and pauses automatic refresh. The original source
+stays intact. Press `r` to reload it once or `R` to toggle automatic refresh.
+
+Press `p` for a single preview or `P` to toggle automatic previews. Leaving
+the panel or turning off automatic previews cancels pending previews.
+
 ### Filters
 
 See the [filter guide](docs/filter.md) for field matches, combinations, and custom filter functions.
@@ -416,16 +438,13 @@ You can use the following functions in your keybindings:
 <!-- api:start -->
 
 ```lua
--- Opens trouble with the given mode.
--- If a view is already open with the same mode,
--- it will be focused unless `opts.focus = false`.
--- When a view is already open and `opts.new = true`,
--- a new view will be created.
+-- Open a mode in the current tab. Reuse the latest matching view unless
+-- `new = true`. Set `focus = true` to move into the results window.
 ---@param opts? trouble.Mode | { new?: boolean, refresh?: boolean } | string
 ---@return trouble.View?
 require("trouble").open(opts)
 
--- Closes the last open view matching the filter.
+-- Close the latest matching view in the current tab.
 ---@param opts? trouble.Mode|string
 ---@return trouble.View?
 require("trouble").close(opts)
@@ -434,22 +453,24 @@ require("trouble").close(opts)
 ---@return trouble.View? view The saved view, or nil if this tab has no saved view.
 require("trouble").resume()
 
--- Toggle the view with the given mode.
+-- Toggle the given mode in the current tab.
 ---@param opts? trouble.Mode|string
 ---@return trouble.View?
 require("trouble").toggle(opts)
 
--- Returns true if there is an open view matching the mode.
+-- Return true for an open or opening view of this mode in the current tab.
 ---@param opts? trouble.Mode|string
 require("trouble").is_open(opts)
 
--- Refresh all open views. Normally this is done automatically,
--- unless you disabled auto refresh.
+-- Fetch fresh results for matching views in this tab, including results
+-- removed with delete. This leaves the auto_refresh setting unchanged.
 ---@param opts? trouble.Mode|string
 require("trouble").refresh(opts)
 
--- Get all items from the active view for a given mode.
+-- Return all filtered items in the latest matching view in this tab,
+-- including items beyond max_items and excluding locally deleted results.
 ---@param opts? trouble.Mode|string
+---@return trouble.Item[]
 require("trouble").get_items(opts)
 
 -- Renders a trouble list as a statusline component.
@@ -464,7 +485,8 @@ require("trouble").statusline(opts)
 ---@return trouble.View
 require("trouble").cancel(opts)
 
--- Remove the selected nodes from the view and pause automatic refresh.
+-- Remove selected results from this view and pause automatic refresh.
+-- The source stays intact. Refresh to fetch the results again.
 ---@param opts? trouble.Mode | { new? : boolean } | string
 ---@return trouble.View
 require("trouble").delete(opts)
@@ -634,7 +656,7 @@ require("trouble").prev(opts)
 ---@return trouble.View
 require("trouble").preview(opts)
 
--- Toggle the preview
+-- Toggle automatic previews. Disabling them also cancels queued previews.
 ---@param opts? trouble.Mode | { new? : boolean } | string
 ---@return trouble.View
 require("trouble").toggle_preview(opts)
@@ -651,28 +673,47 @@ require("trouble").toggle_refresh(opts)
 
 ### Telescope
 
-You can easily open any search results in **Trouble**, by defining a custom action:
+Add these mappings to Telescope's defaults. Press `<C-t>` to replace the
+Trouble list or `<C-a>` to append to it. Both actions use marked entries
+when present and all current results otherwise.
 
 ```lua
-local actions = require("telescope.actions")
-local open_with_trouble = require("trouble.sources.telescope").open
+local trouble = require("trouble.sources.telescope")
 
--- Use this to add more results without clearing the trouble list
-local add_to_trouble = require("trouble.sources.telescope").add
-
-local telescope = require("telescope")
-
-telescope.setup({
+require("telescope").setup({
   defaults = {
     mappings = {
-      i = { ["<c-t>"] = open_with_trouble },
-      n = { ["<c-t>"] = open_with_trouble },
+      i = { ["<C-t>"] = trouble.open, ["<C-a>"] = trouble.add },
+      n = { ["<C-t>"] = trouble.open, ["<C-a>"] = trouble.add },
     },
   },
 })
 ```
 
-When you open telescope, you can now hit `<c-t>` to open the results in **Trouble**
+### Snacks picker
+
+Merge the following `picker` options into your Snacks setup. In the picker
+input, `<C-t>` sends the selection to Trouble and `<C-a>` appends it. With
+no selection, both actions use all results.
+
+```lua
+require("snacks").setup({
+  picker = {
+    actions = require("trouble.sources.snacks").actions,
+    win = {
+      input = {
+        keys = {
+          ["<C-t>"] = { "trouble_open", mode = { "n", "i" } },
+          ["<C-a>"] = { "trouble_add", mode = { "n", "i" } },
+        },
+      },
+    },
+  },
+})
+```
+
+Use `trouble_open_selected` or `trouble_add_selected` to require a selection.
+Use `trouble_open_all` or `trouble_add_all` to always send the full list.
 
 ### fzf-lua
 

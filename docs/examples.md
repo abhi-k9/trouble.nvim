@@ -95,9 +95,9 @@
           buf = 0, -- current buffer
           {
             severity = vim.diagnostic.severity.ERROR, -- errors only
-            -- limit to files in the current project
+            -- Treat the editor window's working directory as the project root.
             function(item)
-              return item.filename:find(vim.uv.cwd(), 1, true)
+              return vim.fs.relpath(vim.fn.getcwd(), item.filename) ~= nil
             end,
           },
         },

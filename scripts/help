@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# Rebuild the three help files from their Markdown sources. Omit timestamps
+# so repeated runs with the same inputs produce identical help.
+set -euo pipefail
+
+render_help() {
+  local project="$1" source="$2" description="$3" shift="$4"
+  "${PANVIMDOC:-panvimdoc.sh}" --project-name "$project" --input-file "$source" \
+    --description "$description" --no-date true --no-vim-version true \
+    --demojify true --treesitter true --shift-heading-level-by "$shift"
+}
+
+render_help trouble.nvim README.md 'trouble.nvim docs' 0
+# The guides have a title above their first help section.
+render_help trouble.nvim-filter docs/filter.md 'trouble.nvim filter docs' -1
+render_help trouble.nvim-examples docs/examples.md 'trouble.nvim examples docs' -1

@@ -6,10 +6,10 @@ body:
   - type: markdown
     attributes:
       value: |
-        **Before** reporting an issue, make sure to read the [documentation](https://github.com/folke/trouble.nvim)
-        and search [existing issues](https://github.com/folke/trouble.nvim/issues).
-
-        Usage questions such as ***"How do I...?"*** belong in [Discussions](https://github.com/folke/trouble.nvim/discussions) and will be closed.
+        Check the [fork documentation](https://github.com/abhi-k9/trouble.nvim#readme)
+        and [configuration examples](https://github.com/abhi-k9/trouble.nvim/blob/main/docs/examples.md).
+        Follow the [checkout instructions](https://github.com/abhi-k9/trouble.nvim/blob/main/CONTRIBUTING.md)
+        to reproduce the problem on Neovim 0.12 or 0.13.
   - type: checkboxes
     attributes:
       label: Did you check docs and existing issues?
