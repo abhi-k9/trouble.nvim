@@ -57,7 +57,9 @@ The following filter **removes** diagnostics with severity `INFO`
 ### The `any` filter
 
 The `any` filter provides logical disjunction.
-The following filter **keeps** diagnostics for the current buffer **or** diagnostics with severity `ERROR` for the current project.
+Keep diagnostics for the current buffer and errors under the current working
+directory. `vim.fs.relpath` checks path boundaries, so a project named `app`
+does not include a sibling directory named `app-old`.
 
 ```lua
 {
@@ -70,7 +72,7 @@ The following filter **keeps** diagnostics for the current buffer **or** diagnos
           {
             severity = vim.diagnostic.severity.ERROR,
             function(item)
-              return item.filename:find(vim.uv.cwd(), 1, true)
+              return vim.fs.relpath(vim.fn.getcwd(), item.filename) ~= nil
             end,
           },
         },

@@ -183,7 +183,9 @@ function M.field(ctx)
     ---@cast result (string|trouble.Format)[]
     for _, f in ipairs(result) do
       ---@diagnostic disable-next-line: assign-type-mismatch
-      format[#format + 1] = type(f) == "string" and { text = f } or f
+      -- Templates apply their highlights in place. A formatter can reuse
+      -- its result across fields and views, so take a private copy first.
+      format[#format + 1] = type(f) == "string" and { text = f } or { text = f.text, hl = f.hl }
     end
   else
     format[1] = { text = vim.trim(tostring(ctx.item[ctx.field] or "")) }

@@ -1,6 +1,6 @@
+local Actions = require("trouble.config.actions")
 local Source = require("trouble.sources.snacks")
 local Trouble = require("trouble")
-local Actions = require("trouble.config.actions")
 
 describe("jump to a stale result", function()
   local items, target, editor, source_buf, panel, item

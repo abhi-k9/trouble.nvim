@@ -1,6 +1,5 @@
+# Target Neovim's portable Lua interface (see :help lua-compat).
 base: lua51
-lua_versions:
-  - luajit
 
 globals:
   Snacks:
@@ -16,4 +15,6 @@ globals:
   it:
     any: true
   before_each:
+    any: true
+  after_each:
     any: true

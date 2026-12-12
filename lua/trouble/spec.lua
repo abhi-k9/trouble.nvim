@@ -77,6 +77,7 @@ function M.section(spec)
     format = spec.format or "{filename} {pos}",
     events = events,
     flatten = spec.flatten,
+    max_items = spec.max_items,
     params = spec.params,
   }
   -- A title is just a group without fields
@@ -119,9 +120,7 @@ function M.sections(mode)
       ret[#ret + 1] = M.section(Config.get(mode, { sections = false }, s) --[[@as trouble.Mode]])
     end
   else
-    local section = M.section(mode)
-    section.max_items = section.max_items or mode.max_items
-    ret[#ret + 1] = section
+    ret[1] = M.section(mode)
   end
   return ret
 end

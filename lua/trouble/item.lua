@@ -43,7 +43,6 @@ function M.new(opts)
     self.basename = table.remove(parts)
     self.dirname = table.concat(parts, "/")
   end
-  self.cache = Cache.new("item")
   return setmetatable(self, M)
 end
 
@@ -95,6 +94,12 @@ function M:__index(k)
   if type(k) ~= "string" then
     return
   end
+  -- Custom sources may use this scratch space. Built-in renderers keep
+  -- their own caches, so most items never need to allocate one.
+  if k == "cache" then
+    self.cache = Cache.new("item")
+    return self.cache
+  end
   if M[k] then
     return M[k]
   end
@@ -137,16 +142,19 @@ function M.add_text(items, opts)
   opts.mode = opts.mode or "range"
   local todo = {} ---@type table<string, {buf?:number, rows:number[]}>
 
+  -- Use the same bound when requesting and extracting text. Another item
+  -- may have requested rows inside this item's range in the same batch.
+  local function last_row(item)
+    return opts.multiline and item.end_pos[1] or item.pos[1]
+  end
+
   for _, item in ipairs(items) do
     if not item.item.text and item.filename then
       -- schedule to get the lines
       todo[item.filename] = todo[item.filename] or { rows = {} }
       todo[item.filename].buf = todo[item.filename].buf or item.buf
-      for r = item.pos[1], item.end_pos and item.end_pos[1] or item.pos[1] do
+      for r = item.pos[1], last_row(item) do
         table.insert(todo[item.filename].rows, r)
-        if not opts.multiline then
-          break
-        end
       end
     end
   end
@@ -163,7 +171,7 @@ function M.add_text(items, opts)
   for _, item in ipairs(items) do
     if not item.item.text and item.filename then
       local lines = {} ---@type string[]
-      for row = item.pos[1], item.end_pos[1] do
+      for row = item.pos[1], last_row(item) do
         local line = buf_lines[item.filename][row] or ""
         if row == item.pos[1] and row == item.end_pos[1] then
           if opts.mode == "after" then

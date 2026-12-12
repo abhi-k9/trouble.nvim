@@ -39,13 +39,14 @@ local M = {
   -- Open the preview for the selected item, or close the current preview.
   preview = function(self, ctx)
     local Preview = require("trouble.view.preview")
-    if Preview.is_open() then
-      Preview.close()
+    if Preview.is_open(self) then
+      self:close_preview()
     else
       self:preview(ctx.item)
     end
   end,
-  -- Remove the selected nodes from the view and pause automatic refresh.
+  -- Remove selected results from this view and pause automatic refresh.
+  -- The source stays intact. Refresh to fetch the results again.
   delete = function(self)
     local enabled = self.opts.auto_refresh
     self:delete()
@@ -53,19 +54,18 @@ local M = {
       Util.warn("Auto refresh **disabled**", { id = "toggle_refresh" })
     end
   end,
-  -- Toggle the preview
+  -- Toggle automatic previews. Disabling them also cancels queued previews.
   toggle_preview = function(self, ctx)
     self.opts.auto_preview = not self.opts.auto_preview
     local enabled = self.opts.auto_preview and "enabled" or "disabled"
     local notify = (enabled == "enabled") and Util.info or Util.warn
     notify("Auto preview **" .. enabled .. "**", { id = "toggle_preview" })
-    local Preview = require("trouble.view.preview")
     if self.opts.auto_preview then
       if ctx.item then
         self:preview()
       end
     else
-      Preview.close()
+      self:close_preview()
     end
   end,
   -- Toggle the auto refresh

@@ -8,9 +8,14 @@ describe("view cursor lookup", function()
     window.win, window.buf = vim.api.nvim_get_current_win(), vim.api.nvim_get_current_buf()
     -- Echo the requested row to isolate cursor lookup from formatting. An
     -- explicit row only needs the backing buffer to remain valid.
-    local view = setmetatable({ win = window, renderer = { at = function(_, row)
-      return { row = row }
-    end } }, View)
+    local view = setmetatable(
+      { win = window, renderer = {
+        at = function(_, row)
+          return { row = row }
+        end,
+      } },
+      View
+    )
     assert.same({ row = 1 }, view:at())
     vim.api.nvim_win_set_buf(window.win, vim.api.nvim_create_buf(false, true))
     assert.same({}, view:at())

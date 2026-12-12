@@ -117,9 +117,9 @@ DIAGNOSTICS FOR THE CURRENT BUFFER AND ERRORS FROM THE CURRENT PROJECT *trouble.
               buf = 0, -- current buffer
               {
                 severity = vim.diagnostic.severity.ERROR, -- errors only
-                -- limit to files in the current project
+                -- Treat the editor window's working directory as the project root.
                 function(item)
-                  return item.filename:find(vim.uv.cwd(), 1, true)
+                  return vim.fs.relpath(vim.fn.getcwd(), item.filename) ~= nil
                 end,
               },
             },
@@ -216,12 +216,12 @@ resume it. In Lua, call `require("trouble").resume()`.
 ==============================================================================
 5. Pull workspace diagnostics *trouble.nvim-examples-pull-workspace-diagnostics*
 
-Use `:Trouble workspace_diagnostics` with a language server attached to the current buffer
-that supports workspace diagnostic pulls.
-The panel opens even when empty. It shows diagnostics already known to Neovim
-and updates as the server publishes results. Press `r` inside the panel to
-request another pull. To inspect diagnostics already reported by a linter or
-language server, use `:Trouble diagnostics`.
+Use `:Trouble workspace_diagnostics` with a language server attached to the
+current buffer that supports workspace diagnostic pulls. The panel opens even
+when empty. It shows diagnostics already known to Neovim and updates as the
+server publishes results. Press `r` inside the panel to request another pull.
+To inspect diagnostics already reported by a linter or language server, use
+`:Trouble diagnostics`.
 
 ==============================================================================
 6. Links                                         *trouble.nvim-examples-links*

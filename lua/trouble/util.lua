@@ -133,12 +133,14 @@ end
 ---@param fn T
 ---@param opts? Throttle.opts
 ---@return T
+---@return fun() cancel Drop pending calls, including one queued on the main loop.
 function M.throttle(fn, opts)
   opts = opts or {}
   opts.ms = opts.ms or 20
   local last = 0
   local args = nil ---@type {n?:number}?
   local timer
+  local generation = 0
   local running = false -- from run() till end of fn with is_running()
   local schedule
 
@@ -169,13 +171,14 @@ function M.throttle(fn, opts)
     timer = nil
     running = true
     last = uv.now()
+    local scheduled = generation
     vim.schedule(function()
+      if generation ~= scheduled then
+        return finish()
+      end
       local ok, result = xpcall(function()
         local current = args
         args = nil
-        if not current then
-          return M.debug("Empty args. This should not happen.")
-        end
         return fn(vim.F.unpack_len(current))
       end, function(err)
         vim.schedule(function()
@@ -197,7 +200,16 @@ function M.throttle(fn, opts)
     timer:start(math.max(0, delay), 0, run)
   end
 
-  return function(...)
+  local function cancel()
+    generation = generation + 1
+    args = nil
+    if timer then
+      timer:close()
+      timer = nil
+    end
+  end
+
+  local function call(...)
     args = vim.F.pack_len(...)
 
     if timer and not opts.debounce then
@@ -206,6 +218,7 @@ function M.throttle(fn, opts)
       schedule()
     end
   end
+  return call, cancel
 end
 
 ---@param s string
@@ -238,80 +251,124 @@ function M.split(s, c)
   end
 end
 
+-- Buffer reads use zero-based, end-exclusive ranges. Coalesce adjacent rows
+-- while leaving gaps alone so two distant matches never copy the whole file.
+---@param buf number
+---@param rows number[] Sorted, unique, one-based rows.
+local function buffer_lines(buf, rows)
+  local lines = {}
+  local i = 1
+  while i <= #rows do
+    local first = rows[i]
+    while rows[i + 1] == rows[i] + 1 do
+      i = i + 1
+    end
+    for offset, line in ipairs(vim.api.nvim_buf_get_lines(buf, first - 1, rows[i], false)) do
+      lines[first + offset - 1] = line
+    end
+    i = i + 1
+  end
+  return lines
+end
+
+-- For a sparse query, keep only requested lines and stop at the last one.
+-- A line (including its CRLF separator) may straddle any chunk boundary.
+---@param fd integer
+---@param rows? number[]
+local function file_lines(fd, rows)
+  local stat = assert(uv.fs_fstat(fd))
+  if stat.type ~= "file" and stat.type ~= "link" then
+    return
+  end
+  local lines = {}
+  for _, row in ipairs(rows or {}) do
+    lines[row] = "" -- Keep requested rows past EOF addressable.
+  end
+  local offset, row = 0, 1
+  local parts = {}
+  while offset < stat.size do
+    local chunk = assert(uv.fs_read(fd, math.min(65536, stat.size - offset), offset))
+    if #chunk == 0 then
+      break
+    end
+    offset = offset + #chunk
+    local start = 1
+    while start <= #chunk do
+      local nl = chunk:find("\n", start, true)
+      if not rows or lines[row] then
+        local part = chunk:sub(start, nl and nl - 1 or -1)
+        if not nl then
+          parts[#parts + 1] = part
+        else
+          if #parts > 0 then
+            parts[#parts + 1] = part
+            part = table.concat(parts)
+            parts = {}
+          end
+          lines[row] = part:gsub("\r$", "")
+        end
+      end
+      if not nl then
+        break
+      end
+      if rows and row == rows[#rows] then
+        return lines
+      end
+      row, start = row + 1, nl + 1
+    end
+  end
+  if not rows or lines[row] then
+    lines[row] = table.concat(parts):gsub("\r$", "")
+  end
+  return lines
+end
+
 --- Gets lines from a file or buffer
 ---@param opts {path?:string, buf?: number, rows?: number[]}
 ---@return table<number, string>?
 function M.get_lines(opts)
+  local rows
+  if opts.rows then
+    if #opts.rows == 0 then
+      return {}
+    end
+    local seen = {}
+    for _, row in ipairs(opts.rows) do
+      seen[row] = true
+    end
+    rows = vim.tbl_keys(seen)
+    table.sort(rows)
+  end
+
+  local path = opts.path
   if opts.buf then
     local uri = vim.uri_from_bufnr(opts.buf)
-
     if uri:sub(1, 4) ~= "file" then
       vim.fn.bufload(opts.buf)
     end
-
     if vim.api.nvim_buf_is_loaded(opts.buf) then
-      local lines = {} ---@type table<number, string>
-      if not opts.rows then
-        return vim.api.nvim_buf_get_lines(opts.buf, 0, -1, false)
+      if rows then
+        return buffer_lines(opts.buf, rows)
       end
-      for _, row in ipairs(opts.rows) do
-        lines[row] = vim.api.nvim_buf_get_lines(opts.buf, row - 1, row, false)[1]
-      end
-      return lines
+      return vim.api.nvim_buf_get_lines(opts.buf, 0, -1, false)
     end
-    opts.path = vim.uri_to_fname(uri)
-  elseif not opts.path then
+    path = vim.uri_to_fname(uri)
+  elseif not path then
     error("buf or filename is required")
   end
 
-  local fd = uv.fs_open(opts.path, "r", 438)
+  local fd = uv.fs_open(path, "r", 438)
   if not fd then
     return
   end
-  local ok, data = pcall(function()
-    local stat = assert(uv.fs_fstat(fd))
-    if stat.type == "file" or stat.type == "link" then
-      return assert(uv.fs_read(fd, stat.size, 0))
-    end
-  end)
+  -- Close on short reads, early returns and errors alike.
+  local ok, lines = pcall(file_lines, fd, rows)
   local closed, close_err = uv.fs_close(fd)
   if not ok then
-    error(data, 0)
+    error(lines, 0)
   end
   assert(closed, close_err)
-  if not data then
-    return
-  end
-
-  -- Mark each requested row once so sparse or duplicate requests can finish
-  -- as soon as the last needed line is read. Keys are one-based file rows.
-  local todo = 0
-  local ret = {} ---@type table<number, string|boolean>
-  for _, r in ipairs(opts.rows or {}) do
-    if not ret[r] then
-      todo = todo + 1
-      ret[r] = true
-    end
-  end
-
-  for row, line in M.lines(data) do
-    if not opts.rows or ret[row] then
-      if line:sub(-1) == "\r" then
-        line = line:sub(1, -2)
-      end
-      todo = todo - 1
-      ret[row] = line
-      if todo == 0 then
-        break
-      end
-    end
-  end
-  for i, r in pairs(ret) do
-    if r == true then
-      ret[i] = ""
-    end
-  end
-  return ret
+  return lines
 end
 
 --- Creates a weak reference to an object.

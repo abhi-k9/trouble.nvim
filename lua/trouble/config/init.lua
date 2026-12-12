@@ -22,7 +22,7 @@ local defaults = {
   restore = true, -- restores the last location in the list when opening
   follow = true, -- Follow the current item
   indent_guides = true, -- show indent guides
-  max_items = 200, -- limit number of items that can be displayed per section
+  max_items = 200, -- display up to this many results per section after filtering and sorting
   multiline = true, -- render multi-line messages
   pinned = false, -- When pinned, the opened trouble window will be bound to the current buffer
   warn_no_results = true, -- show a warning when there are no results
@@ -248,13 +248,19 @@ function M.setup(opts)
     desc = "Trouble",
   })
   require("trouble.view.main").setup()
-  vim.schedule(function()
+  -- Each tab owns its automatic panels, just like explicitly opened views.
+  local function setup_auto()
     for mode, mode_opts in pairs(options.modes) do
       if mode_opts.auto_open then
-        require("trouble.view").new(M.get(mode))
+        require("trouble.view").setup_auto(mode)
       end
     end
-  end)
+  end
+  vim.schedule(setup_auto)
+  vim.api.nvim_create_autocmd("TabEnter", {
+    group = vim.api.nvim_create_augroup("trouble.auto", { clear = true }),
+    callback = setup_auto,
+  })
   return options
 end
 

@@ -47,6 +47,27 @@ command after editing Lua so the next run loads your changes.
    `jump` action folds a group or sends a result's position to the editor window.
    [Renderer](lua/trouble/view/render.lua) · [Actions](lua/trouble/config/actions.lua) · [View](lua/trouble/view/init.lua)
 
+## Refreshes, caches and cancellation
+
+A panel owns one section per source. Each refresh gets a generation number.
+Starting another refresh, closing the view or reaching the two-second
+deadline retires that generation. A late callback cannot replace the tree.
+If a source writes to a shared cache, check `ctx.is_current()` before doing
+so. A section checks the callback only after the source has done its work.
+
+| Owner | Reuse and invalidation |
+| --- | --- |
+| [Diagnostics](lua/trouble/sources/diagnostics.lua) | Buffer edits published through `DiagnosticChanged`, file renames and buffer removal invalidate the affected severity buckets and the combined workspace order. |
+| [LSP](lua/trouble/sources/lsp.lua) | Symbols belong to a buffer snapshot. Check its identity, changedtick and request before caching a reply. Location queries include position and options. Edits and client changes invalidate cached locations. |
+| [Section](lua/trouble/view/section.lua) | Keep the full filtered list. Build a limited tree for display. Local deletion creates a new list so other views and the provider keep their results. |
+| [Renderer](lua/trouble/view/render.lua) | Each renderer owns its formatted segments. Weak item keys allow discarded results to be collected. Copy formatter output before applying template highlights. |
+| [View](lua/trouble/view/init.lua) | The tab owns its panels and resume history. A delayed preview belongs to the focused panel and selected item. Cancel it on leave, close or disable. |
+
+For a new asynchronous source, call `cb({})` when the request fails or
+returns no results. If several clients contribute to one query, settle each
+client's request even when it declines to send. To test this without a server,
+see [LSP result tests](tests/lsp_results_spec.lua).
+
 ## Choose where to make a change
 
 | If you want to change… | Start here |
@@ -81,4 +102,8 @@ Edit user-facing API descriptions beside their functions in `api.lua` and
 `config/actions.lua`. Run `./scripts/docs` to regenerate the marked configuration,
 mode, API and color blocks in the README, then review `git diff`. The generator
 reads those descriptions and the registered modes directly from the checkout.
-The `doc/` directory contains the Vim help rendered by panvimdoc.
+The `doc/` directory contains the Vim help rendered by panvimdoc. Install
+Pandoc and clone [panvimdoc](https://github.com/kdheepak/panvimdoc) next to
+the checkout. From the Trouble repository root, run
+`PANVIMDOC=../panvimdoc/panvimdoc.sh ./scripts/help`. Review all three
+generated files and check `:help trouble.nvim.txt` in Neovim.

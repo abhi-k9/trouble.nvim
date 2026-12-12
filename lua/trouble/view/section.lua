@@ -11,6 +11,7 @@ local Util = require("trouble.util")
 -- view through on_update so several sections can share one results window.
 ---@class trouble.Section
 ---@field section trouble.Section.opts
+---@field tab? number
 ---@field source trouble.Source
 ---@field finder trouble.Source.get
 ---@field private _main? trouble.Main
@@ -21,17 +22,21 @@ local Util = require("trouble.util")
 ---@field listener? table
 ---@field private cancel? fun()
 ---@field fetching boolean
+---@field dirty? boolean An event arrived while another tab was active.
 ---@field filter? trouble.Filter
 ---@field id number
 ---@field on_update? fun(self: trouble.Section)
 ---@field _refresh fun()
+---@field private cancel_pending fun()
 local M = {}
 M._id = 0
 
 ---@param section trouble.Section.opts
 ---@param opts trouble.Config
-function M.new(section, opts)
+---@param tab? number Window sections belong to a tab. Statuslines follow the active tab.
+function M.new(section, opts, tab)
   local self = setmetatable({}, { __index = M })
+  self.tab = tab
   self.section = section
   self.opts = opts
   M._id = M._id + 1
@@ -43,10 +48,13 @@ function M.new(section, opts)
 
   local _self = Util.weak(self)
 
-  self._refresh = Util.throttle(
-    function(section, listener)
-      if section.listener == listener then
-        return section:refresh()
+  self._refresh, self.cancel_pending = Util.throttle(
+    function(current, listener)
+      if current.listener == listener then
+        if current:active() then
+          return current:refresh()
+        end
+        current.dirty = true
       end
     end,
     Util.throttle_opts(opts.throttle.refresh, {
@@ -63,10 +71,11 @@ end
 
 ---@param opts? {update?: boolean}
 function M:refresh(opts)
-  self.refresh_id = self.refresh_id + 1
+  self:cancel_refresh()
+  self.dirty = false
   local refresh_id = self.refresh_id
-  if self.cancel then
-    self.cancel()
+  local function is_current()
+    return refresh_id == self.refresh_id
   end
   self.fetching = true
   return Promise.new(function(resolve)
@@ -74,7 +83,7 @@ function M:refresh(opts)
       resolve(self)
     end
     self:main_call(function(main)
-      local ctx = { opts = self.opts, main = main }
+      local ctx = { opts = self.opts, main = main, is_current = is_current }
       -- A source can supply the final order when neither filter will reshape
       -- its results. Passing sorted=true in the callback skips the local sort.
       if not self.section.filter and not self.filter then
@@ -83,7 +92,7 @@ function M:refresh(opts)
       self.finder(function(items, sorted)
         -- A source can reply after cancellation or timeout. Only the current
         -- request may replace the items and tree displayed by this section.
-        if refresh_id ~= self.refresh_id then
+        if not is_current() then
           return resolve(self)
         end
         items = Filter.filter(items, self.section.filter, ctx)
@@ -106,7 +115,7 @@ function M:refresh(opts)
     :timeout(2000)
     :catch(function() end)
     :finally(function()
-      if refresh_id == self.refresh_id then
+      if is_current() then
         self.cancel = nil
         self.refresh_id = self.refresh_id + 1
         self.fetching = false
@@ -141,6 +150,25 @@ function M:main_call(fn)
   end
 end
 
+-- Deletion edits the section's snapshot. Never mutate a source's shared
+-- list. Rebuild once to refresh all ancestor counts and fill display slots
+-- from any filtered items beyond max_items.
+---@param selected table<trouble.Node, boolean>
+function M:delete(selected)
+  self:cancel_refresh()
+  if not self.node then
+    return
+  end
+  local removed = {}
+  self.node:collect_selected(selected, removed)
+  if next(removed) then
+    self.items = vim.tbl_filter(function(item)
+      return not removed[item]
+    end, self.items)
+    self.node = Tree.build(self.items, self.section)
+  end
+end
+
 function M:update()
   if self.on_update then
     self:on_update()
@@ -157,6 +185,7 @@ function M:augroup()
 end
 
 function M:cancel_refresh()
+  self.cancel_pending()
   self.refresh_id = self.refresh_id + 1
   self.fetching = false
   if self.cancel then
@@ -169,6 +198,10 @@ function M:stop()
   self.listener = nil
   self:cancel_refresh()
   pcall(vim.api.nvim_del_augroup_by_name, self:augroup())
+end
+
+function M:active()
+  return not self.tab or self.tab == vim.api.nvim_get_current_tabpage()
 end
 
 function M:listen()
@@ -188,6 +221,10 @@ function M:listen()
           return true
         end
         if not this.opts.auto_refresh then
+          return
+        end
+        if not this:active() then
+          this.dirty = true
           return
         end
         if not vim.api.nvim_buf_is_valid(e.buf) then

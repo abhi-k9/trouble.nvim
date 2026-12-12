@@ -4,7 +4,6 @@ local View = require("trouble.view")
 
 ---@class trouble.api: trouble.actions
 local M = {}
-M.last_mode = nil ---@type string?
 
 --- Finds all open views matching the filter.
 ---@param opts? trouble.Config|string
@@ -16,7 +15,9 @@ function M._find(opts, filter)
     opts.mode = M.last_mode
     opts = Config.get(opts)
   end
-  M.last_mode = opts.mode or M.last_mode
+  if opts.mode then
+    vim.t.trouble_last_mode = opts.mode
+  end
   filter = filter or { open = true, mode = opts.mode }
   return vim.tbl_map(function(v)
     return v.view
@@ -33,11 +34,8 @@ function M._find_last(opts, filter)
   return views[#views], _opts
 end
 
--- Opens trouble with the given mode.
--- If a view is already open with the same mode,
--- it will be focused unless `opts.focus = false`.
--- When a view is already open and `opts.new = true`,
--- a new view will be created.
+-- Open a mode in the current tab. Reuse the latest matching view unless
+-- `new = true`. Set `focus = true` to move into the results window.
 ---@param opts? trouble.Mode | { new?: boolean, refresh?: boolean } | string
 ---@return trouble.View?
 function M.open(opts)
@@ -61,14 +59,16 @@ function M.open(opts)
     end
     if _opts.focus ~= false then
       view:wait(function()
-        view.win:focus()
+        if view.tab == vim.api.nvim_get_current_tabpage() then
+          view.win:focus()
+        end
       end)
     end
   end
   return view
 end
 
--- Closes the last open view matching the filter.
+-- Close the latest matching view in the current tab.
 ---@param opts? trouble.Mode|string
 ---@return trouble.View?
 function M.close(opts)
@@ -85,7 +85,7 @@ function M.resume()
   return View.resume()
 end
 
--- Toggle the view with the given mode.
+-- Toggle the given mode in the current tab.
 ---@param opts? trouble.Mode|string
 ---@return trouble.View?
 function M.toggle(opts)
@@ -97,14 +97,14 @@ function M.toggle(opts)
   end
 end
 
--- Returns true if there is an open view matching the mode.
+-- Return true for an open or opening view of this mode in the current tab.
 ---@param opts? trouble.Mode|string
 function M.is_open(opts)
   return M._find_last(opts) ~= nil
 end
 
--- Refresh all open views. Normally this is done automatically,
--- unless you disabled auto refresh.
+-- Fetch fresh results for matching views in this tab, including results
+-- removed with delete. This leaves the auto_refresh setting unchanged.
 ---@param opts? trouble.Mode|string
 function M.refresh(opts)
   for _, view in ipairs(M._find(opts)) do
@@ -131,14 +131,16 @@ function M._action(action)
   end
 end
 
--- Get all items from the active view for a given mode.
+-- Return all filtered items in the latest matching view in this tab,
+-- including items beyond max_items and excluding locally deleted results.
 ---@param opts? trouble.Mode|string
+---@return trouble.Item[]
 function M.get_items(opts)
   local view = M._find_last(opts)
   local ret = {} ---@type trouble.Item[]
   if view then
-    for _, source in pairs(view.sections) do
-      vim.list_extend(ret, source.items or {})
+    for _, section in ipairs(view.sections) do
+      vim.list_extend(ret, section.items)
     end
   end
   return ret
@@ -164,9 +166,7 @@ function M.statusline(opts)
 
   -- A statusline owns a section and renderer just like a results window. Keep
   -- its formatted string until the section reports new results.
-  local s = Spec.section(opts)
-  s.max_items = s.max_items or opts.max_items
-  local section = Section.new(s, opts)
+  local section = Section.new(Spec.section(opts), opts)
   section.on_update = function()
     status = nil
     if package.loaded["lualine"] then
@@ -201,7 +201,7 @@ end
 return setmetatable(M, {
   __index = function(_, k)
     if k == "last_mode" then
-      return nil
+      return vim.t.trouble_last_mode
     end
     -- Keymaps and Lua callers share the named actions in config/actions.lua.
     return M._action(k)

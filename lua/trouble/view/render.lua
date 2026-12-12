@@ -7,6 +7,7 @@ local Util = require("trouble.util")
 ---@class trouble.Render: trouble.Text
 ---@field _locations trouble.Render.Location[] Maps line numbers to items.
 ---@field _folded table<string, true>
+---@field private _segments table<trouble.Item, table<string, TextSegment[]>>
 ---@field root_nodes trouble.Node[]
 ---@field foldlevel? number
 ---@field foldenable boolean
@@ -23,6 +24,9 @@ function M.new(opts, text_opts)
   ---@diagnostic disable-next-line: assign-type-mismatch
   local self = setmetatable(text, M)
   self.opts = opts
+  -- Sources share items across panels and statuslines. Keep formatting
+  -- private to this renderer and release items when their source drops them.
+  self._segments = setmetatable({}, { __mode = "k" })
   -- Redraws rebuild the node objects. Remember folds by ID so a refreshed
   -- group can recover its state when clear() discards the previous row map.
   self._folded = {}
@@ -185,10 +189,10 @@ function M:item(node, section, indent)
   local is_group = node.group ~= nil
   local row = self:row()
   local format_string = node.group and node.group.format or section.format
-  local cache_key = "render:" .. node:depth() .. format_string
+  local cache_key = node:depth() .. ":" .. format_string
 
   ---@type TextSegment[]?
-  local segments = not is_group and item.cache[cache_key]
+  local segments = not is_group and self._segments[item] and self._segments[item][cache_key]
 
   if not self.opts.indent_guides then
     indent = indent:indent()
@@ -238,7 +242,8 @@ function M:item(node, section, indent)
     -- * don't cache multi-line items
     -- * don't cache the indent part of the line
     if not is_group and self:row() == row then
-      item.cache[cache_key] =
+      self._segments[item] = self._segments[item] or {}
+      self._segments[item][cache_key] =
         vim.list_slice(self._lines[#self._lines], self._opts.indent == false and 1 or (#indent + 1))
     end
   end
