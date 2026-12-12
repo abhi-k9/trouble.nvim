@@ -10,8 +10,10 @@ local Util = require("trouble.util")
 local Window = require("trouble.view.window")
 
 ---@class trouble.View
+---@field tab number
 ---@field win trouble.Window
 ---@field preview_win? trouble.Window
+---@field private cancel_preview? fun()
 ---@field opts trouble.Mode
 ---@field sections trouble.Section[]
 ---@field renderer trouble.Render
@@ -19,6 +21,7 @@ local Window = require("trouble.view.window")
 ---@field first_update trouble.Promise
 ---@field hidden? boolean
 ---@field private opening_win? number
+---@field private pending_update? boolean
 ---@field moving_until number
 ---@field clicked_until number
 ---@field state table<string,any>
@@ -32,23 +35,48 @@ local _idx = 0
 ---@type table<trouble.View, number>
 M._views = setmetatable({}, { __mode = "k" })
 
----@type trouble.View[]
-M._auto = {}
-
----@type table<string, trouble.Render.Location>
-M._last = {}
--- Keep the last closed view and its scroll position per tab for :Trouble resume.
-local hidden = {}
+-- Keep strongly referenced auto-open views, saved cursor locations and
+-- resume history only for the lifetime of the tab that owns them.
+---@class trouble.Tab
+---@field auto trouble.View[]
+---@field last table<string, trouble.Render.Location>
+---@field hidden? {view:trouble.View, position:table}
+local tabs = {} ---@type table<number, trouble.Tab>
+local group = vim.api.nvim_create_augroup("trouble.tabs", { clear = true })
 vim.api.nvim_create_autocmd("TabClosed", {
-  group = vim.api.nvim_create_augroup("trouble.resume", { clear = true }),
+  group = group,
   callback = function()
     vim.schedule(function()
-      for tab in pairs(hidden) do
+      for tab in pairs(tabs) do
         if not vim.api.nvim_tabpage_is_valid(tab) then
-          hidden[tab] = nil
+          for _, view in ipairs(tabs[tab].auto) do
+            for _, section in ipairs(view.sections) do
+              section:stop()
+            end
+          end
+          tabs[tab] = nil
         end
       end
     end)
+  end,
+})
+
+-- A background tab can miss an event (e.g. updated diagnostics) or finish
+-- a refresh. Only fetch again for missed events. Otherwise redraw the result.
+vim.api.nvim_create_autocmd("TabEnter", {
+  group = group,
+  callback = function()
+    for _, entry in ipairs(M.get()) do
+      local view = entry.view
+      for _, section in ipairs(view.sections) do
+        if section.dirty and section.listener and section.opts.auto_refresh then
+          section:_refresh(section.listener)
+        end
+      end
+      if view.pending_update then
+        view:update()
+      end
+    end
   end,
 })
 
@@ -56,9 +84,24 @@ M.MOVING_DELAY = 4000
 
 local uv = vim.uv
 
+-- Setup runs on the next tick and on TabEnter. They can target the same
+-- tab if the user switches immediately. A hidden panel still owns its mode.
+---@param mode string
+function M.setup_auto(mode)
+  local tab = tabs[vim.api.nvim_get_current_tabpage()]
+  for _, view in ipairs(tab and tab.auto or {}) do
+    if view.opts.mode == mode then
+      return
+    end
+  end
+  M.new(require("trouble.config").get(mode))
+end
+
 ---@param opts trouble.Mode
 function M.new(opts)
   local self = setmetatable({}, M)
+  self.tab = vim.api.nvim_get_current_tabpage()
+  tabs[self.tab] = tabs[self.tab] or { auto = {}, last = {} }
   _idx = _idx + 1
   M._views[self] = _idx
   self.state = {}
@@ -71,9 +114,10 @@ function M.new(opts)
     self:on_mount()
   end
   self.opts.win.on_close = function()
-    if self.win:valid() then
+    self:close_preview()
+    if self.win:valid() and tabs[self.tab] then
       local win = self.win.win
-      hidden[vim.api.nvim_win_get_tabpage(win)] = {
+      tabs[self.tab].hidden = {
         view = self,
         position = vim.api.nvim_win_call(win, vim.fn.winsaveview),
       }
@@ -89,7 +133,7 @@ function M.new(opts)
 
   self.sections = {}
   for _, s in ipairs(Spec.sections(self.opts)) do
-    local section = Section.new(s, self.opts)
+    local section = Section.new(s, self.opts, self.tab)
     section.on_update = function()
       self:update()
     end
@@ -110,8 +154,7 @@ function M.new(opts)
   self.follow = Util.throttle(M.follow, Util.throttle_opts(self.opts.throttle.follow, { ms = 100 }))
 
   if self.opts.auto_open then
-    -- add to a table, so that the view doesn't gc
-    table.insert(M._auto, self)
+    table.insert(tabs[self.tab].auto, self)
     self:listen()
     self:refresh()
   end
@@ -125,12 +168,13 @@ end
 ---@param filter? trouble.View.filter
 function M.get(filter)
   filter = filter or {}
+  local tab = vim.api.nvim_get_current_tabpage()
   ---@type {idx:number, mode?: string, view: trouble.View, is_open: boolean}[]
   local ret = {}
   for view, idx in pairs(M._views) do
     local is_open = view.win:valid()
     local opening = view.opening_win and vim.api.nvim_win_is_valid(view.opening_win)
-    local ok = is_open or (view.opts.auto_open and not view.hidden) or opening
+    local ok = view.tab == tab and (is_open or (view.opts.auto_open and not view.hidden) or opening)
     ok = ok and (not filter.mode or filter.mode == view.opts.mode)
     ok = ok and (not filter.open or is_open or opening)
     if ok then
@@ -158,7 +202,7 @@ function M:on_mount()
 
   self:listen()
   self.win:on("WinLeave", function()
-    if self.opts.preview.type == "main" and uv.now() < self.clicked_until and Preview.is_open() then
+    if self.opts.preview.type == "main" and uv.now() < self.clicked_until and Preview.is_open(self) then
       local main = self.preview_win.opts.win
       local preview = self.preview_win.win
       if main and preview and vim.api.nvim_win_is_valid(main) and vim.api.nvim_win_is_valid(preview) then
@@ -169,13 +213,20 @@ function M:on_mount()
         vim.api.nvim_set_current_win(main)
       end
     end
-    Preview.close()
+    self:close_preview()
   end)
 
   local _self = Util.weak(self)
 
-  local preview = Util.throttle(
-    M.preview,
+  -- A render, cursor movement or focus change can replace the target while
+  -- the debounce timer waits. Only preview the still-selected result.
+  local preview
+  preview, self.cancel_preview = Util.throttle(
+    function(view, item)
+      if view.opts.auto_preview and vim.api.nvim_get_current_win() == view.win.win and view:at().item == item then
+        view:preview(item)
+      end
+    end,
     Util.throttle_opts(self.opts.throttle.preview, {
       ms = 100,
       debounce = true,
@@ -188,9 +239,11 @@ function M:on_mount()
       return true
     end
     local loc = this:at()
-    M._last[this.opts.mode or ""] = loc
+    tabs[this.tab].last[this.opts.mode or ""] = loc
     if this.opts.auto_preview and loc.item then
       preview(this, loc.item)
+    elseif this.opts.auto_preview then
+      this:close_preview()
     end
   end)
 
@@ -238,11 +291,16 @@ function M:delete(node)
   if #selection == 0 then
     return
   end
-  for _, n in ipairs(selection) do
-    n:delete()
-  end
+  self:close_preview()
   self.opts.auto_refresh = false
-  self:render()
+  local selected = {}
+  for _, n in ipairs(selection) do
+    selected[n] = true
+  end
+  for _, section in ipairs(self.sections) do
+    section:delete(selected)
+  end
+  self:update()
 end
 
 ---@param node? trouble.Node
@@ -267,7 +325,7 @@ function M:jump(item, opts)
   opts = opts or {}
   item = item or self:at().item
   vim.schedule(function()
-    Preview.close()
+    self:close_preview()
   end)
   if not item then
     return Util.warn("No item to jump to")
@@ -349,6 +407,14 @@ function M:preview(item)
   return Preview.open(self, item, { scratch = self.opts.preview.scratch })
 end
 
+-- Invalidate both delayed work and the visible preview owned by this view.
+function M:close_preview()
+  if self.cancel_preview then
+    self.cancel_preview()
+  end
+  Preview.close(self)
+end
+
 function M:main()
   self._main = Main.get(self.opts.pinned and self._main or nil)
   return self._main
@@ -389,9 +455,11 @@ function M:selection()
   local to = vim.api.nvim_buf_get_mark(self.win.buf, ">")[1]
   ---@type trouble.Node[]
   local ret = {}
+  local seen = {}
   for row = from, to do
     local node = self.renderer:at(row).node
-    if not vim.tbl_contains(ret, node) then
+    if node and not seen[node] then
+      seen[node] = true
       ret[#ret + 1] = node
     end
   end
@@ -543,7 +611,8 @@ function M:open()
         return
       end
       self.opening_win = nil
-      if not vim.api.nvim_win_is_valid(source) then
+      -- A slow source must never mount or jump in a different tab.
+      if not vim.api.nvim_win_is_valid(source) or self.tab ~= vim.api.nvim_get_current_tabpage() then
         return
       end
       local count = self:count()
@@ -557,7 +626,7 @@ function M:open()
           end
           return
         end
-      elseif count == 1 and self.opts.auto_jump and self:jump(self:flatten()[1]) then
+      elseif self.opts.auto_jump and self:count(true) == 1 and self:jump(self:flatten()[1]) then
         return self:close()
       end
       self.win:open()
@@ -569,7 +638,8 @@ function M:open()
 end
 
 function M.resume()
-  local saved = hidden[vim.api.nvim_get_current_tabpage()]
+  local tab = tabs[vim.api.nvim_get_current_tabpage()]
+  local saved = tab and tab.hidden
   if not saved then
     return Util.info("No Trouble view to resume in this tab")
   end
@@ -603,15 +673,18 @@ function M:close()
   if vim.api.nvim_get_current_win() == self.win.win then
     self:goto_main()
   end
-  Preview.close()
+  self:close_preview()
   self.win:close()
   return self
 end
 
-function M:count()
+---@param all? boolean Include filtered items beyond the display limit for auto_jump.
+function M:count(all)
   local count = 0
   for _, section in ipairs(self.sections) do
-    if section.node then
+    if all then
+      count = count + #section.items
+    elseif section.node then
       count = count + section.node:count()
     end
   end
@@ -621,7 +694,9 @@ end
 function M:flatten()
   local ret = {}
   for _, section in ipairs(self.sections) do
-    section.node:flatten(ret)
+    if section.node then
+      section.node:flatten(ret)
+    end
   end
   return ret
 end
@@ -629,6 +704,11 @@ end
 -- Sections call update after fetching. Decide whether the result count should
 -- open or close the panel before asking the renderer to rebuild its rows.
 function M:update()
+  if self.tab ~= vim.api.nvim_get_current_tabpage() then
+    self.pending_update = true
+    return
+  end
+  self.pending_update = false
   local is_open = self.win:valid()
   local count = self:count()
 
@@ -712,7 +792,7 @@ function M:render()
   end
 
   local loc = self:at()
-  local restore_loc = self.opts.restore and self.first_render:is_pending() and M._last[self.opts.mode or ""]
+  local restore_loc = self.opts.restore and self.first_render:is_pending() and tabs[self.tab].last[self.opts.mode or ""]
   if restore_loc then
     loc = restore_loc
   end
@@ -756,8 +836,10 @@ function M:render()
     vim.fn.winrestview(view)
   end)
 
-  if self.opts.follow and self:follow() then
-    return
+  if self.opts.follow then
+    -- Following is throttled. Restore the cursor now and let the scheduled
+    -- follow adjust it if the main window has a matching position.
+    self:follow()
   end
 
   -- when window is at top, dont move cursor
@@ -792,7 +874,7 @@ end
 
 -- When not in the trouble window, try to show the range
 function M:follow()
-  if not self.win:valid() then -- trouble is closed
+  if not self.win:valid() or self.tab ~= vim.api.nvim_get_current_tabpage() then
     return
   end
   if uv.now() < self.moving_until then -- dont follow when moving

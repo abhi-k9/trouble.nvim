@@ -7,7 +7,6 @@ local Preview = require("trouble.view.preview")
 ---@field cursor trouble.Pos
 
 local M = {}
-M._main = nil ---@type trouble.Main?
 
 -- Track the last editing window so a source still sees its file and cursor
 -- when the user focuses Trouble. Pinned views pass their saved window to get().
@@ -28,7 +27,7 @@ end
 
 ---@param main trouble.Main
 function M.set(main)
-  M._main = main
+  vim.t.trouble_main_win = main and main.win
 end
 
 function M._valid(win, buf)
@@ -55,7 +54,7 @@ end
 
 ---@private
 function M._find()
-  local wins = vim.api.nvim_list_wins()
+  local wins = vim.api.nvim_tabpage_list_wins(0)
   table.insert(wins, 1, vim.api.nvim_get_current_win())
   for _, win in ipairs(wins) do
     local b = vim.api.nvim_win_get_buf(win)
@@ -80,11 +79,15 @@ end
 ---@param main? trouble.Main
 ---@return trouble.Main?
 function M.get(main)
-  main = main or M._main
-
-  local valid = main and M._valid(main.win, main.buf)
-
-  if not valid then
+  local win = vim.t.trouble_main_win
+  if not main and win and vim.api.nvim_win_is_valid(win) then
+    main = M._info(win)
+  end
+  if
+    not main
+    or not M._valid(main.win, main.buf)
+    or vim.api.nvim_win_get_tabpage(main.win) ~= vim.api.nvim_get_current_tabpage()
+  then
     main = M._find()
   end
   -- Always return a main window even if it is not valid

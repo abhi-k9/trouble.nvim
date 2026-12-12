@@ -86,7 +86,7 @@ describe("LSP location cache", function()
     local lsp = require("trouble.sources.lsp")
     local original, requests = lsp.request, {}
     require("trouble.cache").locations:clear()
-    lsp.request = function(method, params)
+    lsp.request = function(_, params)
       local p = params({ offset_encoding = "utf-16" })
       requests[#requests + 1] = p.context and p.context.includeDeclaration or p.command or false
       return require("trouble.promise").resolve({})

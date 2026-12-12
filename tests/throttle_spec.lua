@@ -53,7 +53,12 @@ describe("throttle lifecycle", function()
       vim.defer_fn(function()
         busy = false
       end, 40)
-    end, { ms = 10, is_running = function() return busy end })
+    end, {
+      ms = 10,
+      is_running = function()
+        return busy
+      end,
+    })
     throttle("first")
     vim.wait(20)
     throttle("second")
@@ -68,7 +73,9 @@ describe("throttle lifecycle", function()
     local throttle = Util.throttle(function(value)
       calls[#calls + 1] = value
       return Promise.new(function(resolve, reject)
-        vim.defer_fn(value == "first" and function() reject("expected failure") end or resolve, 40)
+        vim.defer_fn(value == "first" and function()
+          reject("expected failure")
+        end or resolve, 40)
       end)
     end, {
       ms = 10,

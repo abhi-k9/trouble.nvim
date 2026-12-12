@@ -9,7 +9,9 @@ local Util = require("trouble.util")
 ---@field get trouble.Source.get|table<string, trouble.Source.get>
 ---@field preview? fun(item:trouble.Item, ctx:trouble.Preview)
 
----@alias trouble.Source.ctx {main: trouble.Main, opts:trouble.Mode, sort?:trouble.Sort[]}
+-- Asynchronous sources can check is_current before doing expensive work or
+-- publishing shared cache entries after the requesting section has moved on.
+---@alias trouble.Source.ctx {main: trouble.Main, opts:trouble.Mode, sort?:trouble.Sort[], is_current?:fun():boolean}
 ---@alias trouble.Source.Callback fun(items:trouble.Item[], sorted?:boolean)
 ---@alias trouble.Source.get fun(cb:trouble.Source.Callback, ctx:trouble.Source.ctx)
 

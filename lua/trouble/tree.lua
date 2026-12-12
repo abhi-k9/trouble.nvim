@@ -25,23 +25,19 @@ function M.new(opts)
   return self
 end
 
-function M:delete()
-  local parent = self.parent
-  if not parent then
-    return
-  end
-  if parent.children then
-    parent.children = vim.tbl_filter(function(c)
-      return c ~= self
-    end, parent.children)
-  end
-  if parent.index and self.id then
-    parent.index[self.id] = nil
-  end
-  parent._count = nil
-  parent._degree = nil
-  if parent:count() == 0 then
-    parent:delete()
+-- Stop at the first selected ancestor. A visual selection can include a
+-- heading and several of its children, or several rows of a single item.
+---@param selected table<trouble.Node, boolean>
+---@param removed table<trouble.Item, boolean>
+function M:collect_selected(selected, removed)
+  if selected[self] then
+    for _, item in ipairs(self:flatten()) do
+      removed[item] = true
+    end
+  else
+    for _, child in ipairs(self.children or {}) do
+      child:collect_selected(selected, removed)
+    end
   end
 end
 

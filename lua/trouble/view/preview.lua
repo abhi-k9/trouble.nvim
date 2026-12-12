@@ -1,13 +1,14 @@
 local Render = require("trouble.view.render")
 local Util = require("trouble.util")
 
----@alias trouble.Preview {item:trouble.Item, win:number, buf: number, close:fun()}
+---@alias trouble.Preview {item:trouble.Item, view:trouble.View, win:number, buf: number, close:fun()}
 
 local M = {}
 M.preview = nil ---@type trouble.Preview?
 
-function M.is_open()
-  return M.preview ~= nil
+---@param view? trouble.View
+function M.is_open(view)
+  return M.preview ~= nil and (not view or M.preview.view == view)
 end
 
 function M.is_win(win)
@@ -18,12 +19,13 @@ function M.item()
   return M.preview and M.preview.item
 end
 
-function M.close()
+---@param view? trouble.View
+function M.close(view)
   local preview = M.preview
-  M.preview = nil
-  if not preview then
+  if not preview or (view and preview.view ~= view) then
     return
   end
+  M.preview = nil
   Render.reset(preview.buf)
   preview.close()
 end
@@ -45,13 +47,14 @@ function M.create(item, opts)
   -- create a scratch preview buffer when needed
   if not (buf and vim.api.nvim_buf_is_loaded(buf)) then
     if opts.scratch then
-      buf = vim.api.nvim_create_buf(false, true)
-      vim.bo[buf].bufhidden = "wipe"
-      vim.bo[buf].buftype = "nofile"
+      -- A missing file never reaches a window, so bufhidden=wipe would
+      -- never run for a scratch buffer allocated before this read.
       local lines = Util.get_lines({ path = item.filename, buf = item.buf })
       if not lines then
         return
       end
+      buf = vim.api.nvim_create_buf(false, true)
+      vim.bo[buf].bufhidden = "wipe"
       vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
       local ft = item:get_ft(buf)
       if ft then
@@ -80,12 +83,12 @@ end
 ---@param item trouble.Item
 ---@param opts? {scratch?:boolean}
 function M.open(view, item, opts)
-  if M.item() == item then
+  if M.is_open(view) and M.item() == item then
     return
   end
   -- Moving within one file reuses the preview buffer and replaces its marks.
   -- A different file needs a new buffer and its own close callback.
-  if M.preview and M.preview.item.filename ~= item.filename then
+  if M.preview and (M.preview.view ~= view or M.preview.item.filename ~= item.filename) then
     M.close()
   end
 
@@ -165,6 +168,7 @@ function M.preview_win(buf, view)
   end)
 
   return {
+    view = view,
     win = view.preview_win.win,
     close = function()
       view.preview_win:close()

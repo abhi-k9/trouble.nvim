@@ -1,5 +1,4 @@
 local Cache = require("trouble.cache")
-local Config = require("trouble.config")
 local Filter = require("trouble.filter")
 local Item = require("trouble.item")
 local Promise = require("trouble.promise")
@@ -12,8 +11,8 @@ local M = {}
 function M.setup()
   vim.api.nvim_create_autocmd({ "LspAttach", "LspDetach" }, {
     group = vim.api.nvim_create_augroup("trouble.lsp.dattach", { clear = true }),
-    callback = function()
-      Cache.symbols:clear()
+    callback = function(ev)
+      Cache.symbols[ev.buf] = nil
       Cache.locations:clear()
     end,
   })
@@ -100,10 +99,10 @@ end
 
 ---@param method string
 ---@param params? table|fun(client:vim.lsp.Client):table
----@param opts? {client?:vim.lsp.Client}
+---@param opts? {client?:vim.lsp.Client, buf?:number}
 function M.request(method, params, opts)
   opts = opts or {}
-  local buf = vim.api.nvim_get_current_buf()
+  local buf = opts.buf or vim.api.nvim_get_current_buf()
   ---@type vim.lsp.Client[]
   local clients = opts.client and { opts.client } or vim.lsp.get_clients({ method = method, bufnr = buf })
 
@@ -111,9 +110,14 @@ function M.request(method, params, opts)
   return Promise.all(vim.tbl_map(function(client)
     return Promise.new(function(resolve)
       local p = type(params) == "function" and params(client) or params --[[@as table]]
-      client:request(method, p, function(err, result)
+      local sent = client:request(method, p, function(err, result)
         resolve({ client = client, result = result, err = err, params = p })
       end, buf)
+      -- A stopped client can decline a request without invoking the handler.
+      -- Settle its slot so Promise.all can return the other clients' replies.
+      if not sent then
+        resolve({ client = client, params = p })
+      end
     end)
   end, clients)):next(function(results)
     ---@param v trouble.lsp.Response<any,any>
@@ -121,6 +125,12 @@ function M.request(method, params, opts)
       return v.result
     end, results)
   end)
+end
+
+-- The source also supports direct calls outside a section (no generation).
+---@param ctx? trouble.Source.ctx
+local function cancelled(ctx)
+  return ctx and ctx.is_current and not ctx.is_current()
 end
 
 ---@param method string
@@ -156,6 +166,9 @@ function M.get_locations(method, cb, ctx, opts)
   M.request(method, params):next(
     ---@param results trouble.lsp.Response<lsp.Loc>[]
     function(results)
+      if cancelled(ctx) then
+        return
+      end
       local items = {} ---@type trouble.Item[]
       for _, resp in ipairs(results) do
         vim.list_extend(items, M.get_items(resp.client, resp.result, ctx.opts.params, origin))
@@ -173,14 +186,22 @@ end
 M.get = {}
 
 ---@param cb trouble.Source.Callback
-function M.get.document_symbols(cb)
+---@param ctx? trouble.Source.ctx
+function M.get.document_symbols(cb, ctx)
   local buf = vim.api.nvim_get_current_buf()
-  ---@type trouble.Item[]
-  local ret = Cache.symbols[buf]
-
-  if ret then
-    return cb(ret)
+  local tick = vim.api.nvim_buf_get_changedtick(buf)
+  local snapshot = Cache.symbols[buf]
+  if not snapshot or snapshot.tick ~= tick then
+    snapshot = { tick = tick }
+    Cache.symbols[buf] = snapshot
+  elseif snapshot.items then
+    return cb(snapshot.items)
   end
+
+  -- Views can request the same snapshot concurrently. Each gets a reply,
+  -- but only the most recent request may populate the shared cache.
+  local request = {}
+  snapshot.request = request
 
   ---@type lsp.DocumentSymbolParams
   local params = { textDocument = vim.lsp.util.make_text_document_params() }
@@ -190,41 +211,55 @@ function M.get.document_symbols(cb)
   M.request("textDocument/documentSymbol", params):next(
     ---@param results trouble.lsp.Response<lsp.SymbolInformation[]|lsp.DocumentSymbol[]>[]
     function(results)
-      if vim.tbl_isempty(results) then
-        return cb({})
-      end
-      if not vim.api.nvim_buf_is_valid(buf) then
+      if cancelled(ctx) then
         return
+      end
+      -- Text edits and client changes retire the snapshot, even if the buffer
+      -- number is still valid. Check changedtick before converting positions.
+      if
+        vim.tbl_isempty(results)
+        or Cache.symbols[buf] ~= snapshot
+        or not vim.api.nvim_buf_is_loaded(buf)
+        or vim.api.nvim_buf_get_changedtick(buf) ~= tick
+      then
+        return cb({})
       end
       local items = {} ---@type trouble.Item[]
 
       for _, res in ipairs(results) do
         vim.list_extend(items, M.results_to_items(res.client, res.result, params.textDocument.uri))
       end
-      Item.add_text(items, { mode = "after" })
-      ---@diagnostic disable-next-line: no-unknown
-      Cache.symbols[buf] = items
+      if snapshot.request == request then
+        snapshot.items = items
+      end
       cb(items)
     end
   )
 end
 
 ---@param cb trouble.Source.Callback
-function M.call_hierarchy(cb, incoming)
+---@param incoming boolean
+---@param ctx? trouble.Source.ctx
+function M.call_hierarchy(cb, incoming, ctx)
   local win = vim.api.nvim_get_current_win()
+  local buf = vim.api.nvim_get_current_buf()
   M.request("textDocument/prepareCallHierarchy", function(client)
     return vim.lsp.util.make_position_params(win, client.offset_encoding)
   end)
     :next(
       ---@param results trouble.lsp.Response<lsp.CallHierarchyItem[]>[]
       function(results)
+        -- The prepare step may outlive the originating view or buffer.
+        if cancelled(ctx) or not vim.api.nvim_buf_is_loaded(buf) then
+          return {}
+        end
         local requests = {} ---@type trouble.Promise[]
         for _, res in ipairs(results or {}) do
           for _, chi in ipairs(res.result) do
             requests[#requests + 1] = M.request(
               ("callHierarchy/%sCalls"):format(incoming and "incoming" or "outgoing"),
               { item = chi },
-              { client = res.client }
+              { client = res.client, buf = buf }
             )
           end
         end
@@ -234,6 +269,9 @@ function M.call_hierarchy(cb, incoming)
     :next(
       ---@param responses trouble.lsp.Response<(lsp.CallHierarchyIncomingCall|lsp.CallHierarchyOutgoingCall)[]>[][]
       function(responses)
+        if cancelled(ctx) then
+          return
+        end
         local items = {} ---@type trouble.Item[]
 
         for _, results in ipairs(responses) do
@@ -248,7 +286,6 @@ function M.call_hierarchy(cb, incoming)
             vim.list_extend(items, M.results_to_items(client, todo))
           end
         end
-        Item.add_text(items, { mode = "after" })
 
         if incoming then
           -- for incoming calls, we actually want the call locations, not just the caller
@@ -283,13 +320,15 @@ function M.call_hierarchy(cb, incoming)
 end
 
 ---@param cb trouble.Source.Callback
-function M.get.incoming_calls(cb)
-  M.call_hierarchy(cb, true)
+---@param ctx? trouble.Source.ctx
+function M.get.incoming_calls(cb, ctx)
+  M.call_hierarchy(cb, true, ctx)
 end
 
 ---@param cb trouble.Source.Callback
-function M.get.outgoing_calls(cb)
-  M.call_hierarchy(cb, false)
+---@param ctx? trouble.Source.ctx
+function M.get.outgoing_calls(cb, ctx)
+  M.call_hierarchy(cb, false, ctx)
 end
 
 ---@param client vim.lsp.Client
@@ -302,8 +341,8 @@ function M.get_items(client, locations, opts, origin)
   locations = vim.islist(locations) and locations or { locations }
   ---@cast locations (lsp.Location|lsp.LocationLink)[]
 
-  locations = vim.list_slice(locations, 1, Config.max_items)
-
+  -- Filtering, sorting and the per-section display limit belong to the
+  -- section and its tree. A late location may be the only matching result.
   local items = M.locations_to_items(client, locations)
 
   local cursor = origin and origin.cursor or vim.api.nvim_win_get_cursor(0)
@@ -325,10 +364,9 @@ end
 ---@return trouble.Item[]
 function M.locations_to_items(client, locs)
   local ranges = M.locations_to_ranges(client, locs)
-  ---@param range trouble.Range.lsp
-  return vim.tbl_map(function(range)
-    return M.range_to_item(client, range)
-  end, vim.tbl_values(ranges))
+  return vim.tbl_map(function(loc)
+    return M.range_to_item(client, ranges[loc])
+  end, locs)
 end
 
 ---@param client vim.lsp.Client
@@ -417,7 +455,9 @@ function M.results_to_items(client, results, default_uri)
     item.range = range and ranges[range] or nil
     item.item.kind = M.symbol_kind(result.kind) or tostring(result.kind)
     item.item.symbol = result
-    item.item.text = result.text
+    -- The position conversion already read this line. Keep the text from
+    -- the symbol's byte column onward unless the caller supplied a label.
+    item.item.text = result.text or ranges[loc].line:sub(item.pos[2] + 1)
     items[#items + 1] = item
     for _, child in ipairs(result.children or {}) do
       item:add_child(add(child))
