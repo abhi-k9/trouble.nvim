@@ -4,8 +4,9 @@
 
 Add the following mode to your Trouble setup options, then run
 `:Trouble my_diagnostics` from a Lua buffer. A table filter requires every
-field to match. Here `buf = 0` selects the current editor buffer and
-`ft = 'lua'` matches its filetype. Diagnostics of every severity are included.
+field to match. Here `buf = 0` selects the editor buffer by filename or
+buffer ID, so unnamed buffers work too. The `ft = 'lua'` condition matches
+its filetype. Diagnostics of every severity are included.
 
 ```lua
 {
