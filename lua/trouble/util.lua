@@ -1,14 +1,10 @@
 local Config = require("trouble.config")
+local Path = require("trouble.path")
 local uv = vim.uv
 
 local M = {}
 
--- Neovim 0.13 moved the URI helpers. Keep the old names on 0.12 only.
-M.uri = vim.uri or {
-  from_buf = vim.uri_from_bufnr,
-  to_buf = vim.uri_to_bufnr,
-  to_fname = vim.uri_to_fname,
-}
+M.uri = Path.uri
 
 ---@param fn function
 function M.noautocmd(fn)
@@ -348,20 +344,23 @@ function M.get_lines(opts)
   end
 
   local path = opts.path
-  if opts.buf then
-    local uri = M.uri.from_buf(opts.buf)
-    if uri:sub(1, 4) ~= "file" then
-      vim.fn.bufload(opts.buf)
-    end
-    if vim.api.nvim_buf_is_loaded(opts.buf) then
-      if rows then
-        return buffer_lines(opts.buf, rows)
+  local buf = opts.buf
+  if buf and vim.api.nvim_buf_is_valid(buf) then
+    if not vim.api.nvim_buf_is_loaded(buf) then
+      path = vim.api.nvim_buf_get_name(buf)
+      if Path.is_uri(path) then
+        vim.fn.bufload(buf)
       end
-      return vim.api.nvim_buf_get_lines(opts.buf, 0, -1, false)
     end
-    path = M.uri.to_fname(uri)
-  elseif not path then
-    error("buf or filename is required")
+    if vim.api.nvim_buf_is_loaded(buf) then
+      if rows then
+        return buffer_lines(buf, rows)
+      end
+      return vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+    end
+  end
+  if not path or path == "" then
+    return
   end
 
   local fd = uv.fs_open(path, "r", 438)

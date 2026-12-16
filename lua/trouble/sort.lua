@@ -1,11 +1,12 @@
 local Filter = require("trouble.filter")
+local Path = require("trouble.path")
 
 local M = {}
 
 ---@alias trouble.Sort.ctx {opts:trouble.Config, main?:trouble.Main}
 
 ---@type table<string, trouble.SorterFn>
-M.sorters = {}
+M.sorters = { filename = Path.key }
 
 -- Compare start coordinates first, followed by the end of the range.
 local function compare_position(a, b)

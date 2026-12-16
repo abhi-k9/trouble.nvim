@@ -1,3 +1,4 @@
+local Path = require("trouble.path")
 local Preview = require("trouble.view.preview")
 
 ---@class trouble.Main
@@ -71,7 +72,7 @@ function M._info(win)
   return {
     win = win,
     buf = b,
-    filename = vim.fs.normalize(vim.api.nvim_buf_get_name(b)),
+    filename = Path.resolve(vim.api.nvim_buf_get_name(b)),
     cursor = vim.api.nvim_win_get_cursor(win),
   }
 end
@@ -79,21 +80,13 @@ end
 ---@param main? trouble.Main
 ---@return trouble.Main?
 function M.get(main)
-  local win = vim.t.trouble_main_win
-  if not main and win and vim.api.nvim_win_is_valid(win) then
-    main = M._info(win)
+  local win = main and main.win or vim.t.trouble_main_win
+  local buf = main and main.buf or (win and vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_buf(win))
+  if M._valid(win, buf) and vim.api.nvim_win_get_tabpage(win) == vim.api.nvim_get_current_tabpage() then
+    -- A pinned window can still have its buffer renamed or cursor moved.
+    return M._info(win)
   end
-  if
-    not main
-    or not M._valid(main.win, main.buf)
-    or vim.api.nvim_win_get_tabpage(main.win) ~= vim.api.nvim_get_current_tabpage()
-  then
-    main = M._find()
-  end
-  -- Always return a main window even if it is not valid
-  main = main or M._info(vim.api.nvim_get_current_win())
-  main.cursor = vim.api.nvim_win_get_cursor(main.win)
-  return main
+  return M._find() or M._info(vim.api.nvim_get_current_win())
 end
 
 return M

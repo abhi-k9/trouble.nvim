@@ -1,6 +1,7 @@
 local Cache = require("trouble.cache")
 local Filter = require("trouble.filter")
 local Item = require("trouble.item")
+local Path = require("trouble.path")
 local Promise = require("trouble.promise")
 local Util = require("trouble.util")
 
@@ -152,7 +153,7 @@ function M.get_locations(method, cb, ctx, opts)
 
   -- Capture the request position now. A reply may arrive after the user has
   -- moved to a different window or buffer.
-  local origin = { cursor = cursor, filename = vim.fs.normalize(vim.api.nvim_buf_get_name(buf)) }
+  local origin = { cursor = cursor, filename = Path.resolve(vim.api.nvim_buf_get_name(buf)) }
   local cache = Cache.locations.data
   local id
   -- Execute commands every time since servers can use them to perform work.
@@ -346,7 +347,7 @@ function M.get_items(client, locations, opts, origin)
   local items = M.locations_to_items(client, locations)
 
   local cursor = origin and origin.cursor or vim.api.nvim_win_get_cursor(0)
-  local fname = origin and origin.filename or vim.fs.normalize(vim.api.nvim_buf_get_name(0))
+  local fname = origin and origin.filename or Path.resolve(vim.api.nvim_buf_get_name(0))
 
   if not opts.include_current then
     ---@param item trouble.Item

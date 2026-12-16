@@ -1,4 +1,5 @@
 local Cache = require("trouble.cache")
+local Path = require("trouble.path")
 local Util = require("trouble.util")
 
 -- Every source supplies the same cursor coordinates (one-based row, zero-based
@@ -13,6 +14,9 @@ local Util = require("trouble.util")
 ---@field parent? trouble.Item
 ---@field buf? number
 ---@field filename string
+---@field cwd? string Directory supplied by the picker
+---@field _path? string Absolute target of a relative filename
+---@field _unnamed? boolean
 ---@field pos trouble.Pos (1,0)-indexed
 ---@field end_pos? trouble.Pos (1,0)-indexed
 ---@field item table<string,any>
@@ -30,19 +34,22 @@ function M.new(opts)
   self.pos[2] = math.max(self.pos[2] or 0, 0)
   self.end_pos = self.end_pos or self.pos
   self.item = self.item or {}
-  if self.buf and not self.filename then
-    self.filename = vim.api.nvim_buf_get_name(self.buf)
+  if self.buf == 0 then
+    self.buf = not self.filename and vim.api.nvim_get_current_buf() or nil
+  end
+  if not self.filename or self.filename == "" then
+    assert(self.buf, "filename or buffer is required")
+    self.filename = vim.api.nvim_buf_is_valid(self.buf) and vim.api.nvim_buf_get_name(self.buf) or ""
     if self.filename == "" then
+      self._unnamed = true
       self.filename = "[buffer:" .. self.buf .. "]"
     end
   end
-  assert(self.filename, "filename is required")
-  if self.filename then
-    self.filename = vim.fs.normalize(self.filename)
-    local parts = vim.split(self.filename, "/", { plain = true })
-    self.basename = table.remove(parts)
-    self.dirname = table.concat(parts, "/")
+  if not self._unnamed then
+    self.filename, self._path = Path.resolve(self.filename, self.cwd)
   end
+  local dir, base = Path.key(self):match("^(.*)/([^/]*)$")
+  self.dirname, self.basename = dir or "", base or self.filename
   return setmetatable(self, M)
 end
 
@@ -53,7 +60,7 @@ function M.add_id(items, fields)
     if not item.id then
       local id = {
         item.source,
-        item.filename,
+        Path.key(item),
         item.pos[1] or "",
         item.pos[2] or "",
         item.end_pos[1] or "",
@@ -75,12 +82,13 @@ function M:get_ft(buf)
   if not self.filename then
     return
   end
-  local ft = Cache.ft[self.filename]
+  local path = Path.key(self)
+  local ft = Cache.ft[path]
   if ft == nil then
     -- HACK: make sure we always pass a valid buf,
     -- otherwise some detectors will fail hard (like ts)
-    ft = vim.filetype.match({ filename = self.filename, buf = buf or 0 })
-    Cache.ft[self.filename] = ft or false -- cache misses too
+    ft = vim.filetype.match({ filename = path, buf = buf or 0 })
+    Cache.ft[path] = ft or false -- cache misses too
   end
   return ft
 end
@@ -149,19 +157,25 @@ function M.add_text(items, opts)
   end
 
   for _, item in ipairs(items) do
-    if not item.item.text and item.filename then
+    if not item.item.text and item.filename and (not rawget(item, "_unnamed") or Path.buffer(item)) then
       -- schedule to get the lines
-      todo[item.filename] = todo[item.filename] or { rows = {} }
-      todo[item.filename].buf = todo[item.filename].buf or item.buf
+      local key = Path.key(item)
+      todo[key] = todo[key] or { rows = {} }
+      todo[key].buf = todo[key].buf or Path.buffer(item)
       for r = item.pos[1], last_row(item) do
-        table.insert(todo[item.filename].rows, r)
+        table.insert(todo[key].rows, r)
       end
     end
   end
 
   -- get the lines and range text
   local buf_lines = {} ---@type table<string, table<number, string>>
+  local loaded
   for path, t in pairs(todo) do
+    if not t.buf then
+      loaded = loaded or Path.loaded()
+      t.buf = loaded[path]
+    end
     buf_lines[path] = Util.get_lines({
       rows = t.rows,
       buf = t.buf,
@@ -169,10 +183,11 @@ function M.add_text(items, opts)
     }) or {}
   end
   for _, item in ipairs(items) do
-    if not item.item.text and item.filename then
+    if not item.item.text and item.filename and (not rawget(item, "_unnamed") or Path.buffer(item)) then
+      local source = buf_lines[Path.key(item)]
       local lines = {} ---@type string[]
       for row = item.pos[1], last_row(item) do
-        local line = buf_lines[item.filename][row] or ""
+        local line = source[row] or ""
         if row == item.pos[1] and row == item.end_pos[1] then
           if opts.mode == "after" then
             line = line:sub(item.pos[2] + 1)
