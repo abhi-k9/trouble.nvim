@@ -35,19 +35,11 @@ M.config = {
 
 ---@param item snacks.picker.Item
 function M.item(item)
-  -- A picker can search a directory other than Neovim's cwd. Resolve its
-  -- relative path locally so the picker can continue to use the original item.
-  local filename = item.file
-  if filename and item.cwd then
-    filename = vim.fs.normalize(filename)
-    if not (filename:sub(1, 1) == "/" or (vim.fn.has("win32") == 1 and filename:match("^%a:/"))) then
-      filename = item.cwd .. "/" .. filename
-    end
-  end
   return Item.new({
     source = "snacks",
     buf = item.buf,
-    filename = filename,
+    filename = item.file,
+    cwd = item.cwd,
     pos = item.pos,
     end_pos = item.end_pos,
     text = item.line or item.comment or item.label or item.name or item.detail or false,

@@ -47,6 +47,21 @@ command after editing Lua so the next run loads your changes.
    `jump` action folds a group or sends a result's position to the editor window.
    [Renderer](lua/trouble/view/render.lua) · [Actions](lua/trouble/config/actions.lua) · [View](lua/trouble/view/init.lua)
 
+## Keep a result attached to its file
+
+Pass the source's filename, picker `cwd` and buffer number to
+[`Item.new`](lua/trouble/item.lua) when available. Use
+[`Path.key(item)`](lua/trouble/path.lua) to compare targets or read a file.
+It captures the base of a relative filename before the working directory
+changes. Avoid expanding environment variables or passing a result to
+`bufnr(string)`, which treats brackets as a pattern.
+
+An ordinary alias keeps its spelling. For `alias/../src/main.lua` the
+filesystem must follow `alias` before stepping up. Resolve only through
+that parent so the leaf can still be a symlink or a new file. Run
+`./scripts/test tests/literal_paths_spec.lua` to exercise both paths,
+buffer removal, unsaved text and failed jumps.
+
 ## Refreshes, caches and cancellation
 
 A panel owns one section per source. Each refresh gets a generation number.

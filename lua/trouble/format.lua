@@ -1,4 +1,5 @@
 local Cache = require("trouble.cache")
+local Path = require("trouble.path")
 local Util = require("trouble.util")
 
 local M = {}
@@ -118,12 +119,12 @@ M.formatters = {
   end,
   filename = function(ctx)
     return {
-      text = vim.fn.fnamemodify(ctx.item.filename, ":p:~:."),
+      text = vim.fn.fnamemodify(Path.key(ctx.item), ":~:."),
     }
   end,
   dirname = function(ctx)
     return {
-      text = vim.fn.fnamemodify(ctx.item.dirname, ":p:~:."),
+      text = vim.fn.fnamemodify(ctx.item.dirname, ":~:."),
     }
   end,
   filter = function(ctx)

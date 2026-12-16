@@ -1,3 +1,4 @@
+local Path = require("trouble.path")
 local M = {}
 
 ---@class trouble.ViewFilter.opts
@@ -32,14 +33,14 @@ M.filters = {
   buf = function(item, buf, ctx)
     if buf == 0 then
       local main = ctx.main
-      return main and (main.filename == item.filename or main.buf == item.buf) or false
+      return main and (main.filename == Path.key(item) or (main.buf and main.buf == item.buf)) or false
     end
     return item.buf == buf
   end,
   ---@param fts string|string[]
   ft = function(item, fts, _)
     fts = type(fts) == "table" and fts or { fts }
-    local ft = item.buf and vim.bo[item.buf].filetype
+    local ft = Path.buffer(item) and vim.bo[item.buf].filetype
     return ft and vim.tbl_contains(fts, ft) or false
   end,
   range = function(item, _, ctx)

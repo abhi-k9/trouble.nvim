@@ -42,22 +42,16 @@ M.config = {
 
 ---@param item telescope.Item
 function M.item(item)
-  ---@type string
-  local filename
-  if item.path then
-    filename = item.path
-  else
-    filename = item.filename
-    if item.cwd then
-      filename = item.cwd .. "/" .. filename
-    end
-  end
   local word = item.text and item.col and item.text:sub(item.col):match("%S+")
   local pos = item.lnum and { item.lnum, item.col and item.col - 1 or 0 } or nil
   return Item.new({
     source = "telescope",
     buf = item.bufnr,
-    filename = filename,
+    -- File and grep pickers compute .path lazily via Plenary, which can
+    -- already have cancelled a symlink/.. pair. Prefer the original input
+    -- with its picker directory, but respect explicit paths from providers.
+    filename = rawget(item, "path") or (item.cwd and item.filename) or item.path or item.filename,
+    cwd = item.cwd,
     pos = pos,
     end_pos = word and pos and { pos[1], pos[2] + #word } or nil,
     item = item,

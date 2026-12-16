@@ -1,3 +1,4 @@
+local Path = require("trouble.path")
 local Render = require("trouble.view.render")
 local Util = require("trouble.util")
 
@@ -38,44 +39,43 @@ end
 function M.create(item, opts)
   opts = opts or {}
 
-  local buf = item.buf or vim.fn.bufnr(item.filename)
-
-  if item.filename and vim.fn.isdirectory(item.filename) == 1 then
+  local buf = Path.buffer(item)
+  local path = Path.key(item)
+  if not buf and rawget(item, "_unnamed") then
     return
   end
-
-  -- create a scratch preview buffer when needed
-  if not (buf and vim.api.nvim_buf_is_loaded(buf)) then
-    if opts.scratch then
-      -- A missing file never reaches a window, so bufhidden=wipe would
-      -- never run for a scratch buffer allocated before this read.
-      local lines = Util.get_lines({ path = item.filename, buf = item.buf })
-      if not lines then
-        return
-      end
-      buf = vim.api.nvim_create_buf(false, true)
-      vim.bo[buf].bufhidden = "wipe"
-      vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-      local ft = item:get_ft(buf)
-      if ft then
-        local lang = vim.treesitter.language.get_lang(ft)
-        if not pcall(vim.treesitter.start, buf, lang) then
-          vim.bo[buf].syntax = ft
-        end
-      end
-    else
-      item.buf = vim.fn.bufadd(item.filename)
-      buf = item.buf
-
-      if not vim.api.nvim_buf_is_loaded(item.buf) then
-        vim.fn.bufload(item.buf)
-      end
-      if not vim.bo[item.buf].buflisted then
-        vim.bo[item.buf].buflisted = true
+  if buf and vim.api.nvim_buf_is_loaded(buf) then
+    return buf
+  end
+  if vim.fn.isdirectory(path) == 1 then
+    return
+  end
+  if opts.scratch and not Path.is_uri(path) then
+    buf = buf or Path.loaded()[path]
+    if buf and vim.api.nvim_buf_is_loaded(buf) then
+      return buf
+    end
+    -- Read first. A failed preview never enters a window to trigger bufhidden.
+    local lines = Util.get_lines({ path = path, buf = buf })
+    if not lines then
+      return
+    end
+    buf = vim.api.nvim_create_buf(false, true)
+    vim.bo[buf].bufhidden = "wipe"
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+    local ft = item:get_ft(buf)
+    if ft then
+      local lang = vim.treesitter.language.get_lang(ft)
+      if not pcall(vim.treesitter.start, buf, lang) then
+        vim.bo[buf].syntax = ft
       end
     end
+  else
+    buf = Path.load(item)
+    if buf then
+      vim.bo[buf].buflisted = true
+    end
   end
-
   return buf
 end
 
@@ -83,13 +83,22 @@ end
 ---@param item trouble.Item
 ---@param opts? {scratch?:boolean}
 function M.open(view, item, opts)
-  if M.is_open(view) and M.item() == item then
-    return
-  end
-  -- Moving within one file reuses the preview buffer and replaces its marks.
-  -- A different file needs a new buffer and its own close callback.
-  if M.preview and (M.preview.view ~= view or M.preview.item.filename ~= item.filename) then
-    M.close()
+  -- A wipeout can retire the preview buffer while the result survives.
+  -- A different live buffer with the same label must get its own preview.
+  local current = M.preview
+  if current then
+    local buf = Path.buffer(item)
+    if
+      current.view ~= view
+      or not vim.api.nvim_buf_is_loaded(current.buf)
+      or not vim.api.nvim_win_is_valid(current.win)
+      or Path.key(current.item) ~= Path.key(item)
+      or (buf and vim.api.nvim_buf_is_loaded(buf) and buf ~= current.buf)
+    then
+      M.close()
+    elseif current.item == item then
+      return
+    end
   end
 
   if not M.preview then

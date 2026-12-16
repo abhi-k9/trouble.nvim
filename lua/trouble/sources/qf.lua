@@ -84,7 +84,8 @@ function M.get_list(opts)
     -- Pattern entries may acquire a line only after the file is loaded.
     local row = item.lnum == 0 and 1 or item.lnum
     local col = (item.col == 0 and 1 or item.col) - 1
-    if item.lnum == 0 and item.pattern ~= "" and vim.api.nvim_buf_is_loaded(item.bufnr) then
+    local has_buf = item.bufnr and item.bufnr > 0
+    if has_buf and item.lnum == 0 and item.pattern ~= "" and vim.api.nvim_buf_is_loaded(item.bufnr) then
       local pos = M.find_pattern(item.bufnr, item.pattern)
       if pos then
         row, col = pos[1], pos[2]
@@ -93,7 +94,7 @@ function M.get_list(opts)
     local end_row = item.end_lnum == 0 and row or item.end_lnum
     local end_col = item.end_col == 0 and col or (item.end_col - 1)
 
-    if item.valid == 1 then
+    if item.valid == 1 and (has_buf or item.filename) then
       ret[#ret + 1] = Item.new({
         pos = { row, col },
         end_pos = { end_row, end_col },
@@ -104,7 +105,7 @@ function M.get_list(opts)
         item = item,
         source = "qf",
       })
-    elseif #ret > 0 and ret[#ret].item.text and item.text then
+    elseif item.valid ~= 1 and #ret > 0 and ret[#ret].item.text and item.text then
       -- Errorformat can emit continuation lines without a jump target.
       ret[#ret].item.text = ret[#ret].item.text .. "\n" .. item.text
     end

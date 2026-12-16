@@ -1,4 +1,5 @@
 local Item = require("trouble.item")
+local Path = require("trouble.path")
 local Util = require("trouble.util")
 
 ---@class trouble.Node
@@ -242,7 +243,8 @@ M.builders = {
       if #group.fields > 0 then
         local values = {} ---@type string[]
         for i = 1, #group.fields do
-          values[#values + 1] = tostring(item[group.fields[i]])
+          local field = group.fields[i]
+          values[#values + 1] = tostring(field == "filename" and Path.key(item) or item[field])
         end
         id = table.concat(values, "|")
       end

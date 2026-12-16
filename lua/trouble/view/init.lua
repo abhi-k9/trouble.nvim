@@ -1,5 +1,6 @@
 local Format = require("trouble.format")
 local Main = require("trouble.view.main")
+local Path = require("trouble.path")
 local Preview = require("trouble.view.preview")
 local Promise = require("trouble.promise")
 local Render = require("trouble.view.render")
@@ -324,28 +325,12 @@ end
 function M:jump(item, opts)
   opts = opts or {}
   item = item or self:at().item
-  vim.schedule(function()
-    self:close_preview()
-  end)
   if not item then
     return Util.warn("No item to jump to")
   end
-
-  if not (item.buf or item.filename) then
-    Util.warn("No buffer or filename for item")
-    return
-  end
-
-  if item.buf and not vim.api.nvim_buf_is_valid(item.buf) then
-    if item.filename == ("[buffer:%d]"):format(item.buf) then
-      return Util.warn("The result buffer was wiped")
-    end
-    item.buf = nil
-  end
-  item.buf = item.buf or vim.fn.bufadd(item.filename)
-
-  if not vim.api.nvim_buf_is_loaded(item.buf) then
-    vim.fn.bufload(item.buf)
+  local buf, err = Path.load(item)
+  if not buf then
+    return Util.warn(err)
   end
   local pos = item.pos
   if item.source == "qf" and item.item.lnum == 0 and (item.item.pattern or "") ~= "" then
@@ -365,30 +350,38 @@ function M:jump(item, opts)
   end
   local main = self:main()
   local win = main and main.win or 0
-
-  vim.api.nvim_win_call(win, function()
-    -- save position in jump list
-    vim.cmd("normal! m'")
+  local original = vim.api.nvim_get_current_win()
+  local split
+  -- A fixed editor or a failing BufEnter handler may reject the switch even
+  -- after the file loaded. Roll back only the split created by this jump.
+  local ok, failure = pcall(function()
+    vim.api.nvim_win_call(win, function()
+      vim.cmd("normal! m'")
+      if opts.split or opts.vsplit then
+        vim.cmd(opts.split and "split" or "vsplit")
+        split = vim.api.nvim_get_current_win()
+      end
+    end)
+    win = split or win
+    vim.api.nvim_win_set_buf(win, buf)
+    -- Focus before positioning the cursor for splitkeep=screen.
+    vim.api.nvim_set_current_win(win)
+    vim.api.nvim_win_set_cursor(win, pos)
+    vim.api.nvim_win_call(win, function()
+      vim.cmd("norm! zzzv")
+    end)
   end)
-
-  if opts.split then
-    vim.api.nvim_win_call(win, function()
-      vim.cmd("split")
-      win = vim.api.nvim_get_current_win()
-    end)
-  elseif opts.vsplit then
-    vim.api.nvim_win_call(win, function()
-      vim.cmd("vsplit")
-      win = vim.api.nvim_get_current_win()
-    end)
+  if not ok then
+    if split and vim.api.nvim_win_is_valid(split) then
+      pcall(vim.api.nvim_win_close, split, false)
+    end
+    if vim.api.nvim_win_is_valid(original) then
+      vim.api.nvim_set_current_win(original)
+    end
+    return Util.warn(tostring(failure))
   end
-
-  vim.api.nvim_win_set_buf(win, item.buf)
-  -- order of the below seems important with splitkeep=screen
-  vim.api.nvim_set_current_win(win)
-  vim.api.nvim_win_set_cursor(win, pos)
-  vim.api.nvim_win_call(win, function()
-    vim.cmd("norm! zzzv")
+  vim.schedule(function()
+    self:close_preview()
   end)
   return item
 end
@@ -886,11 +879,11 @@ function M:follow()
   end
   local Filter = require("trouble.filter")
   local ctx = { opts = self.opts, main = self:main() }
-  local fname = vim.api.nvim_buf_get_name(ctx.main.buf or 0)
+  local fname = ctx.main.filename
   local loc = self:at()
 
   -- check if we're already in the file group
-  local in_group = loc.node and loc.node.item and loc.node.item.filename == fname
+  local in_group = loc.node and loc.node.item and Path.key(loc.node.item) == fname
 
   ---@type number[]|nil
   local cursor_item = nil
@@ -899,7 +892,7 @@ function M:follow()
   for row, l in pairs(self.renderer._locations) do
     -- only return the group if we're not yet in the group
     -- and the group's filename matches the current file
-    local is_group = not in_group and l.node and l.node.group and l.node.item and l.node.item.filename == fname
+    local is_group = not in_group and l.node and l.node.group and l.node.item and Path.key(l.node.item) == fname
     if is_group then
       cursor_group = { row, 1 }
     end

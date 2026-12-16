@@ -411,6 +411,12 @@ toggle` in a second tab leaves the first tab's panel open. The underlying
 quickfix list is shared by Neovim. A location list belongs to its editor window.
 Use `:Trouble resume` to restore the most recently closed panel in this tab.
 
+Trouble treats result filenames literally. For example, a match in
+`$PROJECT/main.lua` stays in the directory named `$PROJECT` even if that
+environment variable is set. Preview and jump use a live buffer's unsaved
+text. If you wipe it, a named result can reopen the file. A result from
+an unnamed buffer has no file to reopen.
+
 `max_items` limits each section after filtering and sorting. With
 `:Trouble qflist max_items=10`, the panel shows up to ten matches.
 `require("trouble").get_items("qflist")` returns the complete filtered list,
