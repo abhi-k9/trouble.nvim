@@ -300,7 +300,10 @@ function M:mount_split(opts)
       vim.api.nvim_win_set_buf(0, self.buf)
       self.win = vim.api.nvim_get_current_win()
       -- Neovim can redistribute space when an existing split has a fixed size.
-      if dimension == "width" then
+      if vim.api.nvim_win_resize then
+        -- On 0.13, -1 leaves the other axis untouched.
+        vim.api.nvim_win_resize(self.win, dimension == "width" and size or -1, dimension == "height" and size or -1, {})
+      elseif dimension == "width" then
         vim.api.nvim_win_set_width(self.win, size)
       else
         vim.api.nvim_win_set_height(self.win, size)
