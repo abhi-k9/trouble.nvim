@@ -52,6 +52,22 @@ jobs:
           cp -r "$RUNNER_TEMP/luassert/src" "$plugins/luassert/lua/luassert"
           cp -r "$RUNNER_TEMP/say/src/say" "$plugins/luassert/lua/"
       - run: ./scripts/test
+      - name: Install Pandoc
+        if: matrix.version == 'v0.13.0'
+        run: sudo apt-get update && sudo apt-get install -y pandoc
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        if: matrix.version == 'v0.13.0'
+        with:
+          repository: kdheepak/panvimdoc
+          ref: 3ff7d8a4c9f0e09719ae3f2d2831f9f3e964680c
+          path: .tests/panvimdoc
+          persist-credentials: false
+      - name: Check generated README and all three help files
+        if: matrix.version == 'v0.13.0'
+        run: |
+          ./scripts/docs
+          PANVIMDOC="$PWD/.tests/panvimdoc/panvimdoc.sh" ./scripts/help
+          git diff --exit-code -- README.md doc
 
   lint:
     runs-on: ubuntu-latest

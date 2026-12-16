@@ -122,3 +122,20 @@ Pandoc and clone [panvimdoc](https://github.com/kdheepak/panvimdoc) next to
 the checkout. From the Trouble repository root, run
 `PANVIMDOC=../panvimdoc/panvimdoc.sh ./scripts/help`. Review all three
 generated files and check `:help trouble.nvim.txt` in Neovim.
+
+## Fork verification
+
+[CI](.github/workflows/ci.yml) runs on pull requests, pushes to `main` and
+manual dispatch. Both Linux jobs use the existing test runner with pinned
+lazy.nvim, mini.test, luassert and say sources. CI sets `LAZY_OFFLINE=1`
+after staging these modules. This avoids rebuilding Lua and LuaRocks to
+load pure Lua assertions. When changing the local runner, check those paths
+against `tests/minit.lua`. The 0.13.0 job regenerates the README and all
+three help files with pinned panvimdoc. Include changed files in the PR.
+Run `stylua --check lua tests` and `actionlint` from the repository root.
+
+Use a scoped title with a lowercase subject, for example
+`fix(view): preserve the selected result`. The title check has read access.
+After it completes, a separate default-branch job checks the live repository
+ID, branch and commit before setting the size label. It never loads PR code
+or artifacts. The verification jobs cannot publish releases or push edits.
