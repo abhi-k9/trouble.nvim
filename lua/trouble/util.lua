@@ -3,6 +3,13 @@ local uv = vim.uv
 
 local M = {}
 
+-- Neovim 0.13 moved the URI helpers. Keep the old names on 0.12 only.
+M.uri = vim.uri or {
+  from_buf = vim.uri_from_bufnr,
+  to_buf = vim.uri_to_bufnr,
+  to_fname = vim.uri_to_fname,
+}
+
 ---@param fn function
 function M.noautocmd(fn)
   -- Save each caller's setting so nested calls unwind correctly, including
@@ -342,7 +349,7 @@ function M.get_lines(opts)
 
   local path = opts.path
   if opts.buf then
-    local uri = vim.uri_from_bufnr(opts.buf)
+    local uri = M.uri.from_buf(opts.buf)
     if uri:sub(1, 4) ~= "file" then
       vim.fn.bufload(opts.buf)
     end
@@ -352,7 +359,7 @@ function M.get_lines(opts)
       end
       return vim.api.nvim_buf_get_lines(opts.buf, 0, -1, false)
     end
-    path = vim.uri_to_fname(uri)
+    path = M.uri.to_fname(uri)
   elseif not path then
     error("buf or filename is required")
   end

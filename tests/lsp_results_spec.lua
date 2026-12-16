@@ -19,7 +19,7 @@ describe("LSP result lifecycle", function()
     vim.cmd("new")
     buf = api.nvim_get_current_buf()
     api.nvim_buf_set_name(buf, vim.fn.tempname() .. ".lua")
-    uri = vim.uri_from_bufnr(buf)
+    uri = require("trouble.util").uri.from_buf(buf)
     api.nvim_buf_set_lines(buf, 0, -1, false, { "first", "second" })
   end)
 
@@ -160,5 +160,47 @@ describe("LSP result lifecycle", function()
     assert.equals(2, #section.items)
     assert.equals(201, section.items[2].pos[1])
     assert.equals(1, section.node:count())
+  end)
+end)
+
+describe("LSP file locations", function()
+  local path, buf
+  local deprecate = vim.deprecate
+
+  after_each(function()
+    vim.deprecate = deprecate
+    if buf and api.nvim_buf_is_valid(buf) then
+      api.nvim_buf_delete(buf, { force = true })
+    end
+    vim.fn.delete(path)
+  end)
+
+  it("reads escaped URIs from disk and unsaved text without deprecated aliases", function()
+    path = vim.fn.tempname() .. " % # é.lua"
+    vim.fn.writefile({ "🙂a disk" }, path)
+    local loc = {
+      uri = (vim.uri and vim.uri.from_fname or vim.uri_from_fname)(path),
+      range = { start = { line = 0, character = 2 }, ["end"] = { line = 0, character = 3 } },
+    }
+    local aliases = {}
+    vim.deprecate = function(name, ...)
+      if name:find("^vim%.uri_") then
+        aliases[name] = true
+      end
+      return deprecate(name, ...)
+    end
+    local function read(expected)
+      local item = Lsp.locations_to_ranges({ offset_encoding = "utf-16" }, { loc })[loc]
+      buf = item.buf
+      assert.equals(expected, item.line)
+      assert.same({ 1, 4 }, item.pos)
+      assert.same({ 1, 5 }, item.end_pos)
+    end
+    read("🙂a disk")
+    assert.is_false(api.nvim_buf_is_loaded(buf))
+    vim.fn.bufload(buf)
+    api.nvim_buf_set_lines(buf, 0, -1, false, { "🙂b unsaved" })
+    read("🙂b unsaved")
+    assert.same({}, aliases)
   end)
 end)
