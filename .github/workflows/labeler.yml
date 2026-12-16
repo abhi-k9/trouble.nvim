@@ -1,10 +1,57 @@
-name: "PR Labeler"
+name: PR Labeler
+
+# Fork PRs receive read-only tokens. Run the writer from the default branch
+# after the title check, even when the title needs fixing. Never check out
+# the PR or consume its artifacts in this job.
 on:
-  - pull_request_target
+  workflow_run:
+    workflows: [PR Title]
+    types: [completed]
+
+permissions:
+  pull-requests: write
 
 jobs:
-  # The shared workflow applies size labels and reads .github/labeler.yml
-  # for path-based labels when a repository provides that file.
-  labeler:
-    uses: folke/github/.github/workflows/labeler.yml@main
-    secrets: inherit
+  size-labeler:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency: pr-size-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch }}
+    steps:
+      - name: Reconcile the PR size label
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const run = context.payload.workflow_run;
+            if (!run.head_repository) return;
+
+            // workflow_run.pull_requests can be empty for forks. Look up open
+            // PRs by source branch and verify the live head before writing.
+            const prs = await github.paginate(github.rest.pulls.list, {
+              ...context.repo,
+              state: 'open',
+              head: `${run.head_repository.owner.login}:${run.head_branch}`,
+            });
+            // Preserve the existing exclusive upper bounds for additions + deletions.
+            const limits = {'size/xs': 3, 'size/s': 10, 'size/m': 50, 'size/l': 100, 'size/xl': Infinity};
+            const sizes = Object.keys(limits);
+            for (const {number} of prs) {
+              const {data: pr} = await github.rest.pulls.get({...context.repo, pull_number: number});
+              if (pr.state !== 'open' || pr.head.repo?.id !== run.head_repository.id ||
+                  pr.head.ref !== run.head_branch || pr.head.sha !== run.head_sha) continue;
+
+              const changes = pr.additions + pr.deletions;
+              const size = sizes.find(name => changes < limits[name]);
+              const labels = pr.labels.map(label => label.name);
+              const issue = {...context.repo, issue_number: number};
+              if (!labels.includes(size)) {
+                const {data} = await github.rest.issues.addLabels({...issue, labels: [size]});
+                if (!data.some(label => label.name === size)) throw new Error(`Failed to add ${size}`);
+              }
+              for (const name of labels) {
+                if (sizes.includes(name) && name !== size) {
+                  await github.rest.issues.removeLabel({...issue, name});
+                }
+              }
+              core.info(`PR #${number}: ${changes} changed lines, ${size}`);
+            }

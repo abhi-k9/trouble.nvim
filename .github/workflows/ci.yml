@@ -1,34 +1,70 @@
 name: CI
 
 on:
-  push:
-    branches: [main, master]
   pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  ci:
-    uses: folke/github/.github/workflows/ci.yml@main
-    secrets: inherit
-    with:
-      plugin: trouble.nvim
-      # The shared workflow compares this slug to github.repository before
-      # publishing generated docs or releases. Forks can still run the tests.
-      repo: folke/trouble.nvim
-
   compatibility:
     name: Neovim ${{ matrix.version }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
         version: [v0.12.0, v0.13.0]
+    env:
+      LAZY_OFFLINE: '1'
     steps:
-      - uses: actions/checkout@v6
-      - uses: folke/github/neovim@main
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          persist-credentials: false
+      - uses: rhysd/action-setup-vim@6bdd3f21930f4d3603cae241f2addd0df566dad8 # v1
+        with:
+          neovim: true
           version: ${{ matrix.version }}
-      - name: Install test dependencies
-        run: sudo apt-get update && sudo apt-get install -y libreadline-dev
+      - name: Prepare the test runner
+        shell: bash
+        run: |
+          # tests/minit.lua uses ~/projects/lazy.nvim when present.
+          fetch() {
+            mkdir -p "$3"
+            curl -fsSL --retry 3 "https://codeload.github.com/$1/tar.gz/$2" |
+              tar xz -C "$3" --strip-components=1
+          }
+          plugins=.tests/data/nvim/lazy
+          fetch folke/lazy.nvim 306a05526ada86a7b30af95c5cc81ffba93fef97 "$HOME/projects/lazy.nvim"
+          fetch nvim-mini/mini.test e0ef84ad615f8348f451ee29b1d220cb93f6946c "$plugins/mini.test"
+          # The assertion modules are pure Lua. Use their rockspec layout
+          # without compiling a second interpreter in each matrix job.
+          fetch lunarmodules/luassert a1c4902b0528d90f04214e2f334a01c2fb747bce "$RUNNER_TEMP/luassert"
+          fetch lunarmodules/say 06484f676e170e822a4b3ff936f8ab15b7541178 "$RUNNER_TEMP/say"
+          mkdir -p "$plugins/luassert/lua"
+          cp -r "$RUNNER_TEMP/luassert/src" "$plugins/luassert/lua/luassert"
+          cp -r "$RUNNER_TEMP/say/src/say" "$plugins/luassert/lua/"
       - run: ./scripts/test
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: JohnnyMorganz/stylua-action@76fd70c03e6340ceaf673366712db9b20560b402 # v5
+        with:
+          token: ${{ github.token }}
+          version: v2.6.0
+          args: --check lua tests
+      - name: Check for debug calls
+        run: |
+          if grep -rnP '^(?!\s*--).*\bdd\(' lua; then exit 1; fi
