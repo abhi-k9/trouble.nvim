@@ -417,6 +417,12 @@ environment variable is set. Preview and jump use a live buffer's unsaved
 text. If you wipe it, a named result can reopen the file. A result from
 an unnamed buffer has no file to reopen.
 
+Quickfix and location list previews and jumps follow `:cc` and `:ll`.
+When a compiler reports a screen column (`vcol=1`), Neovim 0.13 counts
+tabs at eight-cell stops. Neovim 0.12 uses the buffer's `tabstop` and
+`vartabstop`. A missing column selects the first non-blank character.
+Trouble checks the current text again before previewing or jumping.
+
 `max_items` limits each section after filtering and sorting. With
 `:Trouble qflist max_items=10`, the panel shows up to ten matches.
 `require("trouble").get_items("qflist")` returns the complete filtered list,

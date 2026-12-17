@@ -85,6 +85,7 @@ end
 function M.open(view, item, opts)
   -- A wipeout can retire the preview buffer while the result survives.
   -- A different live buffer with the same label must get its own preview.
+  local quickfix = item.source == "qf" and item.item.lnum
   local current = M.preview
   if current then
     local buf = Path.buffer(item)
@@ -96,7 +97,7 @@ function M.open(view, item, opts)
       or (buf and vim.api.nvim_buf_is_loaded(buf) and buf ~= current.buf)
     then
       M.close()
-    elseif current.item == item then
+    elseif current.item == item and not quickfix then
       return
     end
   end
@@ -115,14 +116,28 @@ function M.open(view, item, opts)
 
   Render.reset(M.preview.buf)
 
-  -- make sure we highlight at least one character
-  local end_pos = { item.end_pos[1], item.end_pos[2] }
-  if end_pos[1] == item.pos[1] and end_pos[2] == item.pos[2] then
-    end_pos[2] = end_pos[2] + 1
+  local pos, finish = item.pos, item.end_pos
+  if quickfix then
+    pos, finish = require("trouble.sources.qf").positions(item.item, M.preview.buf)
+    if not pos then
+      M.close(view)
+      return
+    end
+    finish = finish or pos
+  end
+  local end_pos = { finish[1], finish[2] }
+  if end_pos[1] == pos[1] and end_pos[2] == pos[2] then
+    -- A point highlight must cover the complete character at the cursor.
+    local width = 1
+    if quickfix then
+      local line = vim.api.nvim_buf_get_lines(M.preview.buf, pos[1] - 1, pos[1], false)[1] or ""
+      width = math.max(1, #vim.fn.matchstr(line, ".", pos[2]))
+    end
+    end_pos[2] = pos[2] + width
   end
 
   -- highlight the line
-  Util.set_extmark(M.preview.buf, Render.ns, item.pos[1] - 1, 0, {
+  Util.set_extmark(M.preview.buf, Render.ns, pos[1] - 1, 0, {
     end_row = end_pos[1],
     hl_group = "CursorLine",
     hl_eol = true,
@@ -131,7 +146,7 @@ function M.open(view, item, opts)
   })
 
   -- highlight the range
-  Util.set_extmark(M.preview.buf, Render.ns, item.pos[1] - 1, item.pos[2], {
+  Util.set_extmark(M.preview.buf, Render.ns, pos[1] - 1, pos[2], {
     end_row = end_pos[1] - 1,
     end_col = end_pos[2],
     hl_group = "TroublePreview",
@@ -145,7 +160,7 @@ function M.open(view, item, opts)
 
   -- no autocmds should be triggered. So LSP's etc won't try to attach in the preview
   Util.noautocmd(function()
-    if pcall(vim.api.nvim_win_set_cursor, M.preview.win, item.pos) then
+    if pcall(vim.api.nvim_win_set_cursor, M.preview.win, pos) then
       vim.api.nvim_win_call(M.preview.win, function()
         vim.cmd("norm! zzzv")
       end)

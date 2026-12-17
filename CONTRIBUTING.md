@@ -35,6 +35,10 @@ command after editing Lua so the next run loads your changes.
    Its getter reads Neovim's list, wraps valid entries in Trouble items and passes
    them to the section's callback. Each item carries a jump position and its
    original provider data. Rows start at one and byte columns start at zero.
+   Quickfix `vcol=1` entries use one-based screen cells. The quickfix source
+   converts both endpoints, then resolves the original entry again against
+   the preview or jump buffer. Compare with `:cc` and `:ll` using
+   [the column tests](tests/quickfix_columns_spec.lua).
    [Source registry](lua/trouble/sources/init.lua) · [Quickfix source](lua/trouble/sources/qf.lua) · [Item](lua/trouble/item.lua)
 3. **Build the tree.** A section filters and sorts its items, then groups them
    according to the mode. In this example each filename becomes a parent node.
