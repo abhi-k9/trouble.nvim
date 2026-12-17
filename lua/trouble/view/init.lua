@@ -333,8 +333,8 @@ function M:jump(item, opts)
     return Util.warn(err)
   end
   local pos = item.pos
-  if item.source == "qf" and item.item.lnum == 0 and (item.item.pattern or "") ~= "" then
-    pos = require("trouble.sources.qf").find_pattern(item.buf, item.item.pattern)
+  if item.source == "qf" and item.item.lnum then
+    pos = require("trouble.sources.qf").positions(item.item, buf)
     if not pos then
       return Util.warn("Quickfix pattern no longer matches " .. item.filename)
     end
@@ -342,7 +342,7 @@ function M:jump(item, opts)
   -- Results can outlive their target line. Validate before splitting the
   -- editor so a failed jump leaves the user's layout intact.
   if pos[1] > vim.api.nvim_buf_line_count(item.buf) then
-    Util.warn(("Line %d is outside %s"):format(item.pos[1], item.filename))
+    Util.warn(("Line %d is outside %s"):format(pos[1], item.filename))
     return
   end
   if not vim.bo[item.buf].buflisted then
