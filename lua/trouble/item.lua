@@ -74,6 +74,7 @@ function M.add_id(items, fields)
   end
 end
 
+---@param buf? number Preview buffer containing the file being detected
 ---@return string?
 function M:get_ft(buf)
   if self.buf and vim.api.nvim_buf_is_loaded(self.buf) then
@@ -83,14 +84,22 @@ function M:get_ft(buf)
     return
   end
   local path = Path.key(self)
+  -- Rendering a row has only a filename. Buffer zero may belong to an
+  -- unrelated window, and a scratch preview can change between visits.
+  if buf and vim.api.nvim_buf_is_loaded(buf) then
+    -- Before filetype initialization, some detectors can raise (e.g. the
+    -- 0.12 conf fallback). Keep the preview usable with filename detection.
+    local ok, ft = pcall(vim.filetype.match, { filename = path, buf = buf })
+    if ok then
+      return ft
+    end
+  end
   local ft = Cache.ft[path]
   if ft == nil then
-    -- HACK: make sure we always pass a valid buf,
-    -- otherwise some detectors will fail hard (like ts)
-    ft = vim.filetype.match({ filename = path, buf = buf or 0 })
-    Cache.ft[path] = ft or false -- cache misses too
+    ft = vim.filetype.match({ filename = path })
+    Cache.ft[path] = ft or false
   end
-  return ft
+  return ft or nil
 end
 
 function M:get_lang(buf)
