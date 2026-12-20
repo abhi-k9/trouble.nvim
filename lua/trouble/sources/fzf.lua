@@ -9,16 +9,14 @@ local Item = require("trouble.item")
 ---@field terminal? boolean
 ---@field path string
 ---@field uri? string
----@field line number 1-indexed line number
----@field col number 1-indexed column number
+---@field line? number 1-indexed line number
+---@field col? number 1-indexed column number
 
 ---@class fzf.Opts
+---@field cwd? string
 
 ---@class trouble.Source.fzf: trouble.Source
-local M = {}
-
----@type trouble.Item[]
-M.items = {}
+local M = require("trouble.picker").new("fzf")
 
 M.config = {
   modes = {
@@ -45,33 +43,23 @@ M.config = {
 }
 
 ---@param item fzf.Item
-function M.item(item)
-  item.text = item.stripped:match(":%d+:%d?%d?%d?%d?:?(.*)$")
-  local word = item.text and item.text:sub(item.col):match("%S+")
+---@param cwd? string
+function M.item(item, cwd)
+  -- File-only selections have no coordinates. Grep columns can exceed four digits.
+  local row, col = math.max(item.line or 1, 1), math.max(item.col or 1, 1)
+  local stripped = item.stripped or ""
+  local text = stripped:match(":%d+:%d+:(.*)$") or stripped:match(":%d+:(.*)$")
+  local word = text and text:sub(col):match("%S+")
   return Item.new({
     source = "fzf",
     buf = item.bufnr,
     filename = item.bufname or item.path or item.uri,
-    pos = { item.line, item.col - 1 },
-    end_pos = word and { item.line, item.col - 1 + #word } or nil,
+    cwd = cwd,
+    text = text,
+    pos = { row, col - 1 },
+    end_pos = word and { row, col - 1 + #word } or nil,
     item = item,
   })
-end
-
----@param cb trouble.Source.Callback
----@param _ctx trouble.Source.ctx)
-function M.get(cb, _ctx)
-  cb(M.items)
-end
-
--- Returns the mode based on the items.
-function M.mode()
-  for _, item in ipairs(M.items) do
-    if item.text then
-      return "fzf"
-    end
-  end
-  return "fzf_files"
 end
 
 -- Append the current fzf buffer to the trouble list.
@@ -79,22 +67,14 @@ end
 ---@param fzf_opts fzf.Opts
 ---@param opts? trouble.Mode|string
 function M.add(selected, fzf_opts, opts)
-  local cmd = fzf_opts.__INFO.cmd
   local path = require("fzf-lua.path")
+  local items = M.items
   for _, line in ipairs(selected) do
-    local item = M.item(path.entry_to_file(line, fzf_opts))
-    item.item.cmd = cmd
-    table.insert(M.items, item)
+    local item = M.item(path.entry_to_file(line, fzf_opts), fzf_opts.cwd)
+    item.cmd = fzf_opts.__INFO and fzf_opts.__INFO.cmd
+    items[#items + 1] = item
   end
-
-  vim.schedule(function()
-    opts = opts or {}
-    if type(opts) == "string" then
-      opts = { mode = opts }
-    end
-    opts = vim.tbl_extend("force", { mode = M.mode() }, opts)
-    require("trouble").open(opts)
-  end)
+  M.show(opts)
 end
 
 -- Opens the current fzf buffer in the trouble list.

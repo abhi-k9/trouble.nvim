@@ -1,8 +1,11 @@
 # Examples
 
+Merge a mode into the `modes` table in your setup options. Run it by name,
+for example `:Trouble preview_float`. Press `p` on a result to toggle its preview.
+
 ## Window Options
 
-### Preview in small float top right
+### Preview in a top-right float
 
 ![image](https://github.com/folke/trouble.nvim/assets/292349/f422b8fd-579e-427b-87d3-62daab85d2e0)
 
@@ -33,7 +36,7 @@
 ```lua
 {
   modes = {
-    test = {
+    preview_split = {
       mode = "diagnostics",
       preview = {
         type = "split",
@@ -46,7 +49,7 @@
 }
 ```
 
-### Make Trouble look like v2
+### Group diagnostics by file
 
 ```lua
 {
@@ -70,42 +73,8 @@
 
 ## Filtering
 
-### Diagnostics for the current buffer only
-
-```lua
-{
-  modes = {
-    diagnostics_buffer = {
-      mode = "diagnostics", -- inherit from diagnostics mode
-      filter = { buf = 0 }, -- filter diagnostics to the current buffer
-    },
-  }
-}
-```
-
-### Diagnostics for the current buffer and errors from the current project
-
-```lua
-{
-  modes = {
-    mydiags = {
-      mode = "diagnostics", -- inherit from diagnostics mode
-      filter = {
-        any = {
-          buf = 0, -- current buffer
-          {
-            severity = vim.diagnostic.severity.ERROR, -- errors only
-            -- Treat the editor window's working directory as the project root.
-            function(item)
-              return vim.fs.relpath(vim.fn.getcwd(), item.filename) ~= nil
-            end,
-          },
-        },
-      },
-    }
-  }
-}
-```
+Run `:Trouble diagnostics filter.buf=0` for the current buffer. The
+[filter guide](filter.md) shows how to combine this with project errors.
 
 ### Diagnostics Cascade
 
@@ -133,34 +102,18 @@ Once those are resolved, less severe diagnostics will be shown.
 }
 ```
 
-## Other
+## Open quickfix results after a search
 
-### Automatically Open Trouble Quickfix
+This hook applies to `:grep` and `:vimgrep`. Normal `:copen` and window-local
+location lists keep their native behavior. Clearing the group makes it safe
+to source the configuration again.
 
 ```lua
 vim.api.nvim_create_autocmd("QuickFixCmdPost", {
+  group = vim.api.nvim_create_augroup("OpenSearchResults", { clear = true }),
+  pattern = { "grep", "vimgrep" },
   callback = function()
-    vim.cmd([[Trouble qflist open]])
-  end,
-})
-```
-
-Test with something like `:silent grep vim %`
-
-### Open Trouble Quickfix when the qf list opens
-
-> This is **NOT** recommended, since you won't be able to use the quickfix list for other things.
-
-```lua
-
-vim.api.nvim_create_autocmd("BufRead", {
-  callback = function(ev)
-    if vim.bo[ev.buf].buftype == "quickfix" then
-      vim.schedule(function()
-        vim.cmd([[cclose]])
-        vim.cmd([[Trouble qflist open]])
-      end)
-    end
+    vim.cmd("Trouble qflist open")
   end,
 })
 ```

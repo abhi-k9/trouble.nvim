@@ -13,10 +13,7 @@ local Util = require("trouble.util")
 ---@field path? string The path of the item.
 
 ---@class trouble.Source.telescope: trouble.Source
-local M = {}
-
----@type trouble.Item[]
-M.items = {}
+local M = require("trouble.picker").new("telescope")
 
 M.config = {
   modes = {
@@ -58,22 +55,6 @@ function M.item(item)
   })
 end
 
----@param cb trouble.Source.Callback
----@param _ctx trouble.Source.ctx)
-function M.get(cb, _ctx)
-  cb(M.items)
-end
-
--- Returns the mode based on the items.
-function M.mode()
-  for _, item in ipairs(M.items) do
-    if item.text then
-      return "telescope"
-    end
-  end
-  return "telescope_files"
-end
-
 -- Append the current telescope buffer to the trouble list.
 ---@param opts? trouble.Mode|string
 function M.add(prompt_bufnr, opts)
@@ -86,25 +67,20 @@ function M.add(prompt_bufnr, opts)
 
   -- Copy the marked entries while the picker still exists. With no marks,
   -- the manager supplies every entry in the current results.
+  local items = M.items
   local selected = picker:get_multi_selection()
   if #selected > 0 then
     for _, item in ipairs(selected) do
-      table.insert(M.items, M.item(item))
+      items[#items + 1] = M.item(item)
     end
   else
     for item in picker.manager:iter() do
-      table.insert(M.items, M.item(item))
+      items[#items + 1] = M.item(item)
     end
   end
 
-  vim.schedule(function()
+  M.show(opts, function()
     require("telescope.actions").close(prompt_bufnr)
-    opts = opts or {}
-    if type(opts) == "string" then
-      opts = { mode = opts }
-    end
-    opts = vim.tbl_extend("force", { mode = M.mode() }, opts)
-    require("trouble").open(opts)
   end)
 end
 

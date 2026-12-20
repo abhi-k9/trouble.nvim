@@ -4,25 +4,24 @@
 Table of Contents                    *trouble.nvim-examples-table-of-contents*
 
 1. Window Options                       |trouble.nvim-examples-window-options|
-  - Preview in small float top right|trouble.nvim-examples-window-options-preview-in-small-float-top-right|
+  - Preview in a top-right float|trouble.nvim-examples-window-options-preview-in-a-top-right-float|
   - Preview in a split to the right of the trouble list|trouble.nvim-examples-window-options-preview-in-a-split-to-the-right-of-the-trouble-list|
-  - Make Trouble look like v2|trouble.nvim-examples-window-options-make-trouble-look-like-v2|
+  - Group diagnostics by file|trouble.nvim-examples-window-options-group-diagnostics-by-file|
 2. Filtering                                 |trouble.nvim-examples-filtering|
-  - Diagnostics for the current buffer only|trouble.nvim-examples-filtering-diagnostics-for-the-current-buffer-only|
-  - Diagnostics for the current buffer and errors from the current project|trouble.nvim-examples-filtering-diagnostics-for-the-current-buffer-and-errors-from-the-current-project|
   - Diagnostics Cascade  |trouble.nvim-examples-filtering-diagnostics-cascade|
-3. Other                                         |trouble.nvim-examples-other|
-  - Automatically Open Trouble Quickfix|trouble.nvim-examples-other-automatically-open-trouble-quickfix|
-  - Open Trouble Quickfix when the qf list opens|trouble.nvim-examples-other-open-trouble-quickfix-when-the-qf-list-opens|
+3. Open quickfix results after a search|trouble.nvim-examples-open-quickfix-results-after-a-search|
 4. Resume a result list           |trouble.nvim-examples-resume-a-result-list|
 5. Pull workspace diagnostics|trouble.nvim-examples-pull-workspace-diagnostics|
 6. Links                                         |trouble.nvim-examples-links|
+Merge a mode into the `modes` table in your setup options. Run it by name, for
+example `:Trouble preview_float`. Press `p` on a result to toggle its preview.
+
 
 ==============================================================================
 1. Window Options                       *trouble.nvim-examples-window-options*
 
 
-PREVIEW IN SMALL FLOAT TOP RIGHT *trouble.nvim-examples-window-options-preview-in-small-float-top-right*
+PREVIEW IN A TOP-RIGHT FLOAT *trouble.nvim-examples-window-options-preview-in-a-top-right-float*
 
 >lua
     {
@@ -50,7 +49,7 @@ PREVIEW IN A SPLIT TO THE RIGHT OF THE TROUBLE LIST *trouble.nvim-examples-windo
 >lua
     {
       modes = {
-        test = {
+        preview_split = {
           mode = "diagnostics",
           preview = {
             type = "split",
@@ -64,7 +63,7 @@ PREVIEW IN A SPLIT TO THE RIGHT OF THE TROUBLE LIST *trouble.nvim-examples-windo
 <
 
 
-MAKE TROUBLE LOOK LIKE V2 *trouble.nvim-examples-window-options-make-trouble-look-like-v2*
+GROUP DIAGNOSTICS BY FILE *trouble.nvim-examples-window-options-group-diagnostics-by-file*
 
 >lua
     {
@@ -90,44 +89,8 @@ MAKE TROUBLE LOOK LIKE V2 *trouble.nvim-examples-window-options-make-trouble-loo
 ==============================================================================
 2. Filtering                                 *trouble.nvim-examples-filtering*
 
-
-DIAGNOSTICS FOR THE CURRENT BUFFER ONLY *trouble.nvim-examples-filtering-diagnostics-for-the-current-buffer-only*
-
->lua
-    {
-      modes = {
-        diagnostics_buffer = {
-          mode = "diagnostics", -- inherit from diagnostics mode
-          filter = { buf = 0 }, -- filter diagnostics to the current buffer
-        },
-      }
-    }
-<
-
-
-DIAGNOSTICS FOR THE CURRENT BUFFER AND ERRORS FROM THE CURRENT PROJECT *trouble.nvim-examples-filtering-diagnostics-for-the-current-buffer-and-errors-from-the-current-project*
-
->lua
-    {
-      modes = {
-        mydiags = {
-          mode = "diagnostics", -- inherit from diagnostics mode
-          filter = {
-            any = {
-              buf = 0, -- current buffer
-              {
-                severity = vim.diagnostic.severity.ERROR, -- errors only
-                -- Treat the editor window's working directory as the project root.
-                function(item)
-                  return vim.fs.relpath(vim.fn.getcwd(), item.filename) ~= nil
-                end,
-              },
-            },
-          },
-        }
-      }
-    }
-<
+Run `:Trouble diagnostics filter.buf=0` for the current buffer. The filter
+guide <filter.md> shows how to combine this with project errors.
 
 
 DIAGNOSTICS CASCADE      *trouble.nvim-examples-filtering-diagnostics-cascade*
@@ -158,37 +121,18 @@ Once those are resolved, less severe diagnostics will be shown.
 
 
 ==============================================================================
-3. Other                                         *trouble.nvim-examples-other*
+3. Open quickfix results after a search *trouble.nvim-examples-open-quickfix-results-after-a-search*
 
-
-AUTOMATICALLY OPEN TROUBLE QUICKFIX *trouble.nvim-examples-other-automatically-open-trouble-quickfix*
+This hook applies to `:grep` and `:vimgrep`. Normal `:copen` and window-local
+location lists keep their native behavior. Clearing the group makes it safe to
+source the configuration again.
 
 >lua
     vim.api.nvim_create_autocmd("QuickFixCmdPost", {
+      group = vim.api.nvim_create_augroup("OpenSearchResults", { clear = true }),
+      pattern = { "grep", "vimgrep" },
       callback = function()
-        vim.cmd([[Trouble qflist open]])
-      end,
-    })
-<
-
-Test with something like `:silent grep vim %`
-
-
-OPEN TROUBLE QUICKFIX WHEN THE QF LIST OPENS *trouble.nvim-examples-other-open-trouble-quickfix-when-the-qf-list-opens*
-
-
-  This is **NOT** recommended, since you won’t be able to use the quickfix list
-  for other things.
->lua
-
-    vim.api.nvim_create_autocmd("BufRead", {
-      callback = function(ev)
-        if vim.bo[ev.buf].buftype == "quickfix" then
-          vim.schedule(function()
-            vim.cmd([[cclose]])
-            vim.cmd([[Trouble qflist open]])
-          end)
-        end
+        vim.cmd("Trouble qflist open")
       end,
     })
 <

@@ -1,5 +1,5 @@
-name: Bug Report
-description: File a bug/issue
+name: Bug report
+description: Report unexpected behavior in the maintained fork
 title: "bug: "
 labels: [bug]
 body:
@@ -7,70 +7,32 @@ body:
     attributes:
       value: |
         Check the [fork documentation](https://github.com/abhi-k9/trouble.nvim#readme)
-        and [configuration examples](https://github.com/abhi-k9/trouble.nvim/blob/main/docs/examples.md).
-        Follow the [checkout instructions](https://github.com/abhi-k9/trouble.nvim/blob/main/CONTRIBUTING.md)
-        to reproduce the problem on Neovim 0.12 or 0.13.
-  - type: checkboxes
-    attributes:
-      label: Did you check docs and existing issues?
-      description: Make sure you checked all of the below before submitting an issue
-      options:
-        - label: I have read all the trouble.nvim docs
-          required: true
-        - label: I have updated the plugin to the latest version before submitting this issue
-          required: true
-        - label: I have searched the existing issues of trouble.nvim
-          required: true
-        - label: I have searched the existing issues of plugins related to this issue
-          required: true
+        and existing issues. Try the [clean checkout](https://github.com/abhi-k9/trouble.nvim/blob/main/CONTRIBUTING.md)
+        with a small sample file. Remove personal paths, project text, environment
+        values and private server details before sharing logs or screenshots.
   - type: input
     attributes:
-      label: "Neovim version (nvim -v)"
-      placeholder: "NVIM v0.12.0"
-    validations:
-      required: true
-  - type: input
-    attributes:
-      label: "Operating system/version"
-      placeholder: "MacOS 11.5"
+      label: Neovim version, Trouble revision and operating system
+      placeholder: "Neovim 0.13.0, commit abc1234, Linux"
     validations:
       required: true
   - type: textarea
     attributes:
-      label: Describe the bug
-      description: A clear and concise description of what the bug is. Please include any related errors you see in Neovim.
+      label: Steps to reproduce
+      description: Include the mode, keys, sample input and any required plugins.
     validations:
       required: true
   - type: textarea
     attributes:
-      label: Steps To Reproduce
-      description: Steps to reproduce the behavior.
-      placeholder: |
-        1.
-        2. 
-        3.
+      label: Expected and actual results
+      description: Include the relevant error text if there is one.
     validations:
       required: true
   - type: textarea
     attributes:
-      label: Expected Behavior
-      description: A concise description of what you expected to happen.
-    validations:
-      required: true
-  - type: textarea
-    attributes:
-      label: Repro
-      description: Minimal `init.lua` to reproduce this issue. Save as `repro.lua` and run with `nvim -u repro.lua`
+      label: Minimal configuration
+      description: Run Neovim from the fork checkout with this file as your init.lua.
       value: |
-        vim.env.LAZY_STDPATH = ".repro"
-        load(vim.fn.system("curl -s https://raw.githubusercontent.com/folke/lazy.nvim/main/bootstrap.lua"))()
-
-        require("lazy.minit").repro({
-          spec = {
-            { "abhi-k9/trouble.nvim", opts = {} },
-            -- add any other plugins here
-          },
-        })
+        vim.opt.runtimepath:prepend(vim.fn.getcwd())
+        require("trouble").setup({})
       render: lua
-    validations:
-      required: false

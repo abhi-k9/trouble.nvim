@@ -188,8 +188,7 @@ local function column_lines(entries)
       lines[buf] = Util.get_lines({ buf = buf, rows = requested })
     else
       local path = vim.api.nvim_buf_get_name(buf)
-      local stat = path ~= "" and not Path.is_uri(path) and vim.uv.fs_stat(path)
-      if stat and stat.type == "file" then
+      if path ~= "" and not Path.is_uri(path) then
         lines[buf] = Util.get_lines({ path = path, rows = requested })
       end
     end

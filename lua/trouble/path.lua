@@ -114,6 +114,19 @@ function M.loaded()
   return ret
 end
 
+-- Stat follows symlinks. A missing file is a valid jump target and a URI
+-- may have a BufReadCmd handler, but opening a pipe can block the editor.
+---@param name string
+---@return string? kind
+function M.special(name)
+  if name ~= "" and not M.is_uri(name) then
+    local stat = vim.uv.fs_stat(name)
+    if stat and stat.type ~= "file" then
+      return stat.type
+    end
+  end
+end
+
 ---@param item trouble.Item
 ---@return number?, string?
 function M.load(item)
@@ -130,8 +143,9 @@ function M.load(item)
     buf = id
   end
   if not api.nvim_buf_is_loaded(buf) then
-    if vim.fn.isdirectory(api.nvim_buf_get_name(buf)) == 1 then
-      return nil, "Cannot jump to a directory"
+    local kind = M.special(api.nvim_buf_get_name(buf))
+    if kind then
+      return nil, "Cannot jump to a " .. kind
     end
     if not pcall(vim.fn.bufload, buf) or not api.nvim_buf_is_loaded(buf) then
       return nil, "Could not load " .. name

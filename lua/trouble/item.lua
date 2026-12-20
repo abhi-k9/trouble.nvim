@@ -29,13 +29,20 @@ local M = {}
 function M.new(opts)
   local self = opts
   assert(self.source, "source is required")
-  self.pos = self.pos or { 1, 0 }
-  self.pos[1] = math.max(self.pos[1] or 1, 1)
-  self.pos[2] = math.max(self.pos[2] or 0, 0)
-  self.end_pos = self.end_pos or self.pos
+  -- Picker coordinates can be shared with the provider. Keep complete
+  -- positions as-is and allocate only when a field needs repair.
+  local pos = self.pos
+  if not pos or (pos[1] or 0) < 1 or (pos[2] or -1) < 0 then
+    self.pos = { math.max(pos and pos[1] or 1, 1), math.max(pos and pos[2] or 0, 0) }
+  end
+  local last = self.end_pos or self.pos
+  if (last[1] or 0) < 1 or (last[2] or -1) < 0 then
+    last = { math.max(last[1] or self.pos[1], 1), math.max(last[2] or self.pos[2], 0) }
+  end
+  self.end_pos = last
   self.item = self.item or {}
   if self.buf == 0 then
-    self.buf = not self.filename and vim.api.nvim_get_current_buf() or nil
+    self.buf = (not self.filename or self.filename == "") and vim.api.nvim_get_current_buf() or nil
   end
   if not self.filename or self.filename == "" then
     assert(self.buf, "filename or buffer is required")

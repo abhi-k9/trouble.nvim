@@ -59,3 +59,34 @@ describe("sparse text extraction", function()
     assert.same({ [9] = "" }, missing)
   end)
 end)
+
+describe("special file handling", function()
+  it("does not open a pipe for a scratch read or a jump", function()
+    local path = vim.fn.tempname()
+    local buf = vim.fn.bufadd(path)
+    local stat, open = vim.uv.fs_stat, vim.uv.fs_open
+    local opens = 0
+    vim.uv.fs_stat = function(name, ...)
+      if name == path then
+        return { type = "fifo" }
+      end
+      return stat(name, ...)
+    end
+    vim.uv.fs_open = function(name, ...)
+      if name == path then
+        opens = opens + 1
+        return nil
+      end
+      return open(name, ...)
+    end
+    local ok, result = pcall(function()
+      Util.get_lines({ path = path })
+      return require("trouble.path").load(Item.new({ source = "test", buf = buf }))
+    end)
+    vim.uv.fs_stat, vim.uv.fs_open = stat, open
+    api.nvim_buf_delete(buf, { force = true })
+    assert(ok, result)
+    assert.equals(0, opens)
+    assert.is_nil(result)
+  end)
+end)

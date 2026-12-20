@@ -8,10 +8,14 @@ local M = {}
 ---@param line string
 ---@param col number
 function M.complete(prefix, line, col)
-  line = line:sub(1, col):match("Trouble%s*(.*)$")
-  local parsed = M.parse(line)
+  line = line:sub(1, col):match("Trouble%s*(.*)$") or ""
   local candidates = {} ---@type string[]
-  if vim.tbl_isempty(parsed.opts) then
+  -- Option values can contain Lua. Completion only needs to know that the
+  -- assignment list has started. Evaluate it once when the user runs it.
+  if line:find("=", 1, true) then
+    vim.list_extend(candidates, M.complete_opts())
+  else
+    local parsed = M.parse(line)
     if not parsed.mode then
       vim.list_extend(candidates, Config.modes())
       candidates[#candidates + 1] = "resume"
@@ -21,8 +25,6 @@ function M.complete(prefix, line, col)
       end
       vim.list_extend(candidates, M.complete_opts())
     end
-  else
-    vim.list_extend(candidates, M.complete_opts())
   end
   candidates = vim.tbl_filter(function(x)
     return tostring(x):find(prefix, 1, true) == 1

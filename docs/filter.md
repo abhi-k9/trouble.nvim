@@ -19,8 +19,10 @@ its filetype. Diagnostics of every severity are included.
 }
 ```
 
-A filter may be a function that takes `items` as parameter.
-The following filter keeps items with severity `HINT`
+A top-level function receives the entire list and returns a new list.
+This one keeps hints. Avoid mutating the input because other views can
+share it. Inside a filter table, a function tests one item at a time.
+
 ```lua
 {
   modes = {
@@ -40,8 +42,9 @@ The following filter keeps items with severity `HINT`
 
 ### The `not` filter
 
-The `not` negates filter results.
-The following filter **removes** diagnostics with severity `INFO`
+Wrap a filter in `["not"]` to exclude matching results. Here it removes
+diagnostics with severity `INFO`.
+
 ```lua
 {
   modes = {
@@ -57,7 +60,7 @@ The following filter **removes** diagnostics with severity `INFO`
 
 ### The `any` filter
 
-The `any` filter provides logical disjunction.
+The `any` filter accepts an item when at least one condition matches.
 Keep diagnostics for the current buffer and errors under the current working
 directory. `vim.fs.relpath` checks path boundaries, so a project named `app`
 does not include a sibling directory named `app-old`.
@@ -85,7 +88,8 @@ does not include a sibling directory named `app-old`.
 
 ## Item attributes
 
-Item attributes are documented in `lua/trouble/item.lua`
+See [item.lua](../lua/trouble/item.lua) for the underlying fields.
+Rows start at one and byte columns at zero.
 
 |     Name     |            Type            |                    Description                     |
 | ------------ | -------------------------- | -------------------------------------------------- |
@@ -93,7 +97,7 @@ Item attributes are documented in `lua/trouble/item.lua`
 | **basename** | `string`                   | File name.                                         |
 | **buf**      | `number`                   | Buffer id.                                         |
 | **dirname**  | `string`                   | Directory path.                                    |
-| **filename** | `string`                   | Full file path.                                    |
+| **filename** | `string`                   | Filename as supplied or resolved.                                    |
 | **ft**       | `string` or `string[]`     | File types.                                        |
 | **kind**     | `string`                   | Symbol kind. See `:h symbol`.                      |
 | **not**      | Logical `not`              | Filter result negation.                            |

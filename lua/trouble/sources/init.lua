@@ -55,7 +55,15 @@ function M.get(source)
 end
 
 -- Search the whole runtime path so other plugins can contribute sources.
+-- A lazy-loaded plugin can extend the path between commands. Cache the
+-- directory scan only while that path is unchanged and all sources loaded.
+local scanned
 function M.load()
+  local path = vim.o.runtimepath
+  if scanned == path then
+    return
+  end
+  scanned = path
   local rtp = vim.api.nvim_get_runtime_file("lua/trouble/sources/*.lua", true)
   for _, file in ipairs(rtp) do
     local name = file:match("lua[/\\]trouble[/\\]sources[/\\](.*)%.lua")
@@ -63,6 +71,9 @@ function M.load()
       Util.try(function()
         M.register(name)
       end, { msg = "Error loading source: " .. name })
+      if not M.sources[name] then
+        scanned = nil
+      end
     end
   end
 end

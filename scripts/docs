@@ -1,4 +1,2 @@
-#!/bin/env bash
-
-# Load this checkout and its source defaults before regenerating the README blocks.
-nvim -u tests/minit.lua -l lua/trouble/docs.lua
+#!/usr/bin/env bash
+exec nvim --clean -l tests/minit.lua --docs

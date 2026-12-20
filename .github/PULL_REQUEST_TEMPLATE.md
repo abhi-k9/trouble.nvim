@@ -1,16 +1,7 @@
-## Description
+## Change
 
-<!-- Describe the big picture of your changes to communicate to the maintainers
-  why we should accept this pull request. -->
+<!-- Explain the user-visible effect and link any related issue. -->
 
-## Related Issue(s)
+## Verification
 
-<!--
-  If this PR fixes any issues, please link to the issue here.
-  - Fixes #<issue_number>
--->
-
-## Screenshots
-
-<!-- Add screenshots of the changes if applicable. -->
-
+<!-- Include Neovim versions, tests and any limits. Remove private details from examples. -->

@@ -10,8 +10,8 @@ local Util = require("trouble.util")
 local M = {}
 
 function M.setup()
-  vim.api.nvim_create_autocmd({ "LspAttach", "LspDetach" }, {
-    group = vim.api.nvim_create_augroup("trouble.lsp.dattach", { clear = true }),
+  vim.api.nvim_create_autocmd({ "LspAttach", "LspDetach", "BufFilePost" }, {
+    group = vim.api.nvim_create_augroup("trouble.lsp.identity", { clear = true }),
     callback = function(ev)
       Cache.symbols[ev.buf] = nil
       Cache.locations:clear()
@@ -41,6 +41,8 @@ M.config = {
         { event = "TextChanged", main = true },
         { event = "CursorMoved", main = true },
         { event = "LspAttach", main = true },
+        { event = "LspDetach", main = true },
+        { event = "BufFilePost", main = true },
       },
       source = "lsp.document_symbols",
       groups = {
@@ -54,6 +56,8 @@ M.config = {
         "BufEnter",
         { event = "CursorHold", main = true },
         { event = "LspAttach", main = true },
+        { event = "LspDetach", main = true },
+        { event = "BufFilePost", main = true },
       },
       groups = {
         { "filename", format = "{file_icon} {filename} {count}" },
@@ -96,11 +100,11 @@ for _, mode in ipairs({ "definitions", "references", "implementations", "type_de
   }
 end
 
----@class trouble.lsp.Response<R,P>: {client: vim.lsp.Client, result: R, err: lsp.ResponseError, params: P}
+---@class trouble.lsp.Response<R,P>: {client: vim.lsp.Client, result?: R, err?: lsp.ResponseError|boolean, params: P}
 
 ---@param method string
 ---@param params? table|fun(client:vim.lsp.Client):table
----@param opts? {client?:vim.lsp.Client, buf?:number}
+---@param opts? {client?:vim.lsp.Client, buf?:number, on_error?:fun()}
 function M.request(method, params, opts)
   opts = opts or {}
   local buf = opts.buf or vim.api.nvim_get_current_buf()
@@ -111,19 +115,22 @@ function M.request(method, params, opts)
   return Promise.all(vim.tbl_map(function(client)
     return Promise.new(function(resolve)
       local p = type(params) == "function" and params(client) or params --[[@as table]]
-      local sent = client:request(method, p, function(err, result)
+      -- Detach can race dispatch. A failed client must settle its own slot
+      -- without rejecting successful replies from other clients.
+      local ok, sent = pcall(client.request, client, method, p, function(err, result)
         resolve({ client = client, result = result, err = err, params = p })
       end, buf)
-      -- A stopped client can decline a request without invoking the handler.
-      -- Settle its slot so Promise.all can return the other clients' replies.
-      if not sent then
-        resolve({ client = client, params = p })
+      if not ok or not sent then
+        resolve({ client = client, params = p, err = true })
       end
     end)
   end, clients)):next(function(results)
     ---@param v trouble.lsp.Response<any,any>
     return vim.tbl_filter(function(v)
-      return v.result
+      if v.err and opts.on_error then
+        opts.on_error()
+      end
+      return not v.err and type(v.result) == "table"
     end, results)
   end)
 end
@@ -153,7 +160,8 @@ function M.get_locations(method, cb, ctx, opts)
 
   -- Capture the request position now. A reply may arrive after the user has
   -- moved to a different window or buffer.
-  local origin = { cursor = cursor, filename = Path.resolve(vim.api.nvim_buf_get_name(buf)) }
+  local name = vim.api.nvim_buf_get_name(buf)
+  local origin = { cursor = cursor, filename = Path.resolve(name) }
   local cache = Cache.locations.data
   local id
   -- Execute commands every time since servers can use them to perform work.
@@ -164,11 +172,20 @@ function M.get_locations(method, cb, ctx, opts)
     end
   end
 
-  M.request(method, params):next(
+  -- Partial results are useful to display, but the next refresh must retry
+  -- failed clients. A successful empty list is still a valid cache entry.
+  M.request(method, params, {
+    on_error = function()
+      id = nil
+    end,
+  }):next(
     ---@param results trouble.lsp.Response<lsp.Loc>[]
     function(results)
       if cancelled(ctx) then
         return
+      end
+      if not vim.api.nvim_buf_is_valid(buf) or vim.api.nvim_buf_get_name(buf) ~= name then
+        return cb({})
       end
       local items = {} ---@type trouble.Item[]
       for _, resp in ipairs(results) do
@@ -209,7 +226,13 @@ function M.get.document_symbols(cb, ctx)
 
   ---@alias lsp.Symbol lsp.SymbolInformation|lsp.DocumentSymbol
 
-  M.request("textDocument/documentSymbol", params):next(
+  M.request("textDocument/documentSymbol", params, {
+    on_error = function()
+      if snapshot.request == request then
+        snapshot.request = nil
+      end
+    end,
+  }):next(
     ---@param results trouble.lsp.Response<lsp.SymbolInformation[]|lsp.DocumentSymbol[]>[]
     function(results)
       if cancelled(ctx) then
@@ -420,9 +443,8 @@ function M.results_to_items(client, results, default_uri)
   local function process(result)
     local uri = result.location and result.location.uri or result.uri or default_uri
     local loc = result.location or { range = result.selectionRange or result.range, uri = uri }
-    loc.uri = loc.uri or uri
     if not loc.uri then
-      assert(loc.uri, "missing uri in result:\n" .. vim.inspect(result))
+      loc = vim.tbl_extend("force", loc, { uri = assert(uri, "Missing URI in LSP result") })
     end
     -- Jump to the selection, but use the enclosing range for cursor tracking.
     ---@type lsp.Location?
@@ -451,11 +473,16 @@ function M.results_to_items(client, results, default_uri)
     local range = processed[result].range
 
     local item = M.range_to_item(client, ranges[loc])
+    item.item.kind = M.symbol_kind(result.kind) or tostring(result.kind)
     local id = { item.buf, item.pos[1], item.pos[2], item.end_pos[1], item.end_pos[2], item.kind }
     item.id = table.concat(id, "|")
     item.range = range and ranges[range] or nil
-    item.item.kind = M.symbol_kind(result.kind) or tostring(result.kind)
-    item.item.symbol = result
+    -- A client may reuse the same response. Keep the tree on Trouble items
+    -- without removing children from the provider's table.
+    item.item.symbol = result.children and vim.tbl_extend("force", {}, result) or result
+    if result.children then
+      item.item.symbol.children = nil
+    end
     -- The position conversion already read this line. Keep the text from
     -- the symbol's byte column onward unless the caller supplied a label.
     item.item.text = result.text or ranges[loc].line:sub(item.pos[2] + 1)
@@ -463,7 +490,6 @@ function M.results_to_items(client, results, default_uri)
     for _, child in ipairs(result.children or {}) do
       item:add_child(add(child))
     end
-    result.children = nil
     return item
   end
 
@@ -530,13 +556,10 @@ end
 function M.get.command(cb, ctx)
   local err = "Missing command params for `lsp_command`.\n"
     .. "You need to specify `opts.params = {command = 'the_command', arguments = {}}`"
-  if not ctx.opts.params then
-    return Util.error(err)
-  end
-  ---@type lsp.ExecuteCommandParams
   local params = ctx.opts.params
-  if not params.command then
-    return Util.error(err)
+  if not params or not params.command then
+    Util.error(err)
+    return cb({})
   end
   M.get_locations("workspace/executeCommand", cb, ctx, { params = params })
 end
