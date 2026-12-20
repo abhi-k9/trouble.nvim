@@ -344,7 +344,7 @@ options. Completion suggests keys without evaluating values.
 - **fzf**: FzfLua results previously opened with `require('trouble.sources.fzf').open()`.
 - **fzf_files**: FzfLua results previously opened with `require('trouble.sources.fzf').open()`.
 - **loclist**: Location List
-- **lsp**: LSP definitions, references, implementations, type definitions, and declarations
+- **lsp**: LSP definitions, references, implementations, type definitions, declarations, and incoming and outgoing calls
 - **lsp_command**: command
 - **lsp_declarations**: declarations
 - **lsp_definitions**: definitions

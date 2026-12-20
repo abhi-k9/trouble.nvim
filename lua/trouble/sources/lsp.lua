@@ -66,7 +66,7 @@ M.config = {
       format = "{text:ts} ({item.client}) {pos}",
     },
     lsp = {
-      desc = "LSP definitions, references, implementations, type definitions, and declarations",
+      desc = "LSP definitions, references, implementations, type definitions, declarations, and incoming and outgoing calls",
       sections = {
         "lsp_definitions",
         "lsp_references",
