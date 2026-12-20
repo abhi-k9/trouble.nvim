@@ -95,3 +95,18 @@ describe("Input is parsed correctly", function()
 
   return tests
 end)
+
+describe("command completion", function()
+  it("suggests option names without running the option evaluator", function()
+    local command = require("trouble.command")
+    local line = "Trouble diagnostics filter.severity=vim.diagnostic.severity.ERROR win.po"
+    local parse = Parser.parse
+    Parser.parse = function()
+      error("completion evaluated an assignment")
+    end
+    local ok, results = pcall(command.complete, "win.po", line, #line)
+    Parser.parse = parse
+    assert(ok, results)
+    assert.is_true(vim.tbl_contains(results, "win.position=right"))
+  end)
+end)

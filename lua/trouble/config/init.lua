@@ -208,6 +208,9 @@ local defaults = {
 
 ---@type trouble.Config
 local options
+-- Source modules are registered once. Reapplying user options must retain
+-- those mode definitions without carrying over the previous user overrides.
+local source_defaults = {}
 
 ---@param opts? trouble.Config
 function M.setup(opts)
@@ -216,7 +219,7 @@ function M.setup(opts)
     vim.notify_once(msg, vim.log.levels.ERROR, { title = "trouble.nvim" })
     error(msg)
   end
-  opts = opts or {}
+  opts = vim.tbl_extend("force", {}, opts or {})
 
   if opts.auto_open then
     require("trouble.util").warn({
@@ -235,7 +238,7 @@ function M.setup(opts)
     opts.auto_open = nil
   end
   opts.mode = nil
-  options = {}
+  options = source_defaults
   options = M.get(opts)
   require("trouble.config.highlights").setup()
   vim.api.nvim_create_user_command("Trouble", function(input)
@@ -270,10 +273,14 @@ end
 function M.defaults(config)
   -- Sources can load after setup. Keep the user's overrides when a source
   -- supplies defaults for a mode the user has already configured.
-  options = vim.tbl_deep_extend("force", config, options)
+  source_defaults = vim.tbl_deep_extend("force", config, source_defaults)
+  if options then
+    options = vim.tbl_deep_extend("force", config, options)
+  end
 end
 
 function M.modes()
+  options = options or M.setup()
   require("trouble.sources").load()
   local ret = {} ---@type string[]
   for k, v in pairs(options.modes) do
@@ -295,7 +302,7 @@ function M.get(...)
     ---@type trouble.Config?
     local opts = select(i, ...)
     if type(opts) == "string" or (type(opts) == "table" and opts.mode) then
-      M.modes() -- trigger loading of sources
+      require("trouble.sources").load()
       break
     end
   end

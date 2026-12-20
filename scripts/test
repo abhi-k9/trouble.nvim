@@ -1,4 +1,2 @@
 #!/usr/bin/env bash
-
-# Run from the repository root. Forward spec paths to run a subset of the suite.
-nvim -l tests/minit.lua --minitest "$@"
+exec nvim --clean -l tests/minit.lua "$@"

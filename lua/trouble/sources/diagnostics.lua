@@ -20,7 +20,7 @@ M.config = {
     },
     diagnostics = {
       desc = "diagnostics",
-      events = { "DiagnosticChanged", "BufEnter", "BufWipeout" },
+      events = { "DiagnosticChanged", "BufEnter", "BufFilePost", "BufWipeout" },
       source = "diagnostics",
       groups = {
         { "directory" },

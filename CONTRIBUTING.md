@@ -77,12 +77,13 @@ so. A section checks the callback only after the source has done its work.
 | Owner | Reuse and invalidation |
 | --- | --- |
 | [Diagnostics](lua/trouble/sources/diagnostics.lua) | Buffer edits published through `DiagnosticChanged`, file renames and buffer removal invalidate the affected severity buckets and the combined workspace order. |
-| [LSP](lua/trouble/sources/lsp.lua) | Symbols belong to a buffer snapshot. Check its identity, changedtick and request before caching a reply. Location queries include position and options. Edits and client changes invalidate cached locations. |
+| [LSP](lua/trouble/sources/lsp.lua) | Symbols belong to a buffer snapshot. Check its identity, changedtick and request before caching a reply. Location queries include position and options. Edits, renames and client changes invalidate cached locations. A failed client leaves its successful peers visible and the next refresh retries the request. |
+| [Pickers](lua/trouble/picker.lua) | Each tab owns separate Telescope, Snacks and fzf-lua results. Capture the owning tab before closing a picker and discard superseded opens. |
 | [Section](lua/trouble/view/section.lua) | Keep the full filtered list. Build a limited tree for display. Local deletion creates a new list so other views and the provider keep their results. |
 | [Renderer](lua/trouble/view/render.lua) | Each renderer owns its formatted segments. Weak item keys allow discarded results to be collected. Copy formatter output before applying template highlights. |
 | [View](lua/trouble/view/init.lua) | The tab owns its panels and resume history. A delayed preview belongs to the focused panel and selected item. Cancel it on leave, close or disable. |
 
-For a new asynchronous source, call `cb({})` when the request fails or
+For a new asynchronous source, deliver one final list per request. Call `cb({})` when the request fails or
 returns no results. If several clients contribute to one query, settle each
 client's request even when it declines to send. To test this without a server,
 see [LSP result tests](tests/lsp_results_spec.lua).
@@ -98,11 +99,11 @@ see [LSP result tests](tests/lsp_results_spec.lua).
 
 ## Run the tests
 
-Run the scripts from the repository root. The compatibility tests run on
-Neovim 0.12.0 and 0.13.0. The first run uses Git and curl to fetch lazy.nvim and test dependencies
-into the ignored `.tests/` directory. On Linux, building the Lua test tools
-requires Python 3, a C compiler, Make and the readline development headers
-(`libreadline-dev` on Debian and Ubuntu).
+Run the scripts from the repository root with Git and Neovim 0.12 or
+0.13. The first test run fetches pinned revisions of MiniTest, Luassert
+and Say into `.tests/deps/`. The documentation generator fetches lazy.nvim
+separately. A failed download leaves the previous cache intact.
+After the first run, set `LAZY_OFFLINE=1` to require the cached versions.
 
 ```sh
 ./scripts/test tests/parser_spec.lua
@@ -130,11 +131,9 @@ generated files and check `:help trouble.nvim.txt` in Neovim.
 ## Fork verification
 
 [CI](.github/workflows/ci.yml) runs on pull requests, pushes to `main` and
-manual dispatch. Both Linux jobs use the existing test runner with pinned
-lazy.nvim, mini.test, luassert and say sources. CI sets `LAZY_OFFLINE=1`
-after staging these modules. This avoids rebuilding Lua and LuaRocks to
-load pure Lua assertions. When changing the local runner, check those paths
-against `tests/minit.lua`. The 0.13.0 job regenerates the README and all
+manual dispatch. CI stages the same pinned sources and sets
+`LAZY_OFFLINE=1`. Keep the revisions in `tests/minit.lua` and the CI
+preparation step in sync. The 0.13.0 job regenerates the README and all
 three help files with pinned panvimdoc. Include changed files in the PR.
 Run `stylua --check lua tests` and `actionlint` from the repository root.
 

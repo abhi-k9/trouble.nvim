@@ -30,6 +30,57 @@ describe("LSP result lifecycle", function()
     api.nvim_buf_delete(buf, { force = true })
   end)
 
+  it("keeps successful siblings when a client stops by raising during dispatch", function()
+    vim.lsp.get_clients = function()
+      return {
+        {
+          request = function()
+            error("client stopped")
+          end,
+        },
+        vim.tbl_extend("force", client, {
+          request = function(_, _, _, handler)
+            handler(nil, { { uri = uri, range = range(2) } })
+            return true
+          end,
+        }),
+      }
+    end
+    local pending = Lsp.request("textDocument/references", {})
+    pending:catch(function() end)
+    assert(vim.wait(500, function()
+      return not pending:is_pending()
+    end))
+    assert.equals("fulfilled", pending.state)
+    assert.equals(1, #pending.value)
+  end)
+
+  it("drops symbols and location results for the old name on rename", function()
+    Lsp.setup()
+    local names = {}
+    Lsp.request = function(_, params)
+      names[#names + 1] = params.textDocument.uri
+      return Promise.resolve({ { client = client, result = { { name = "fn", kind = 12, range = range(1) } } } })
+    end
+    local function fetch()
+      local received
+      Lsp.get.document_symbols(function(items)
+        received = items
+      end)
+      assert(vim.wait(500, function()
+        return received ~= nil
+      end))
+      return received[1].filename
+    end
+    assert.equals(api.nvim_buf_get_name(buf), fetch())
+    Cache.locations.old = { "stale" }
+    local target = vim.fn.tempname() .. ".lua"
+    api.nvim_buf_set_name(buf, target)
+    assert.is_nil(Cache.locations.old)
+    assert.equals(target, fetch())
+    assert.equals(2, #names)
+  end)
+
   it("keeps a successful response when a second client declines the request", function()
     vim.lsp.get_clients = function()
       return {
@@ -55,6 +106,63 @@ describe("LSP result lifecycle", function()
     end))
     assert.equals(1, #section.items)
     assert.equals("second", section.items[1].text)
+  end)
+
+  it("retries partial results without caching the failed client slot", function()
+    local attempts = 0
+    vim.lsp.get_clients = function()
+      return {
+        vim.tbl_extend("force", client, {
+          request = function(_, _, _, handler)
+            attempts = attempts + 1
+            if attempts == 1 then
+              return false
+            end
+            handler(nil, { { uri = uri, range = range(2) } })
+            return true
+          end,
+        }),
+      }
+    end
+    for _, count in ipairs({ 0, 1, 1 }) do
+      local result
+      Lsp.get.references(function(items)
+        result = items
+      end, { opts = {} })
+      assert(vim.wait(500, function()
+        return result ~= nil
+      end))
+      assert.equals(count, #result)
+    end
+    assert.equals(2, attempts)
+  end)
+
+  it("keeps reused symbol trees intact and distinguishes kinds at the same position", function()
+    local child = { name = "child", kind = 12, range = range(1) }
+    local results = { { name = "parent", kind = 5, range = range(1), children = { child } } }
+    for _ = 1, 2 do
+      local items = Lsp.results_to_items(client, results, uri)
+      assert.equals(2, #items)
+      assert.is_not_equal(items[1].id, items[2].id)
+      assert.equals(child, results[1].children[1])
+      assert.equals(items[1], items[2].parent)
+    end
+  end)
+
+  it("discards a location reply for a renamed document before converting its old URI", function()
+    local reply, received
+    Lsp.request = function()
+      return Promise.new(function(resolve)
+        reply = resolve
+      end)
+    end
+    Lsp.get.references(function(items)
+      received = items
+    end, { opts = {} })
+    api.nvim_buf_set_name(buf, vim.fn.tempname() .. ".lua")
+    reply({ { client = client, result = { { uri = uri, range = range(2) } } } })
+    assert.same({}, received)
+    assert.equals(0, Cache.locations.size)
   end)
 
   it("preserves newer symbols across an edit and reversed replies", function()

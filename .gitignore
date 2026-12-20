@@ -7,3 +7,8 @@
 foo.*
 node_modules
 tt.*
+
+# Local reproductions and environment settings
+/repro.lua
+/.env
+/.env.local

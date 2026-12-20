@@ -1,36 +1,17 @@
-name: Feature Request
-description: Suggest a new feature
+name: Feature request
+description: Suggest an improvement to Trouble
 title: "feature: "
 labels: [enhancement]
 body:
-  - type: checkboxes
-    attributes:
-      label: Did you check the docs?
-      description: Make sure you read all the docs before submitting a feature request
-      options:
-        - label: I have read all the trouble.nvim docs
-          required: true
   - type: textarea
+    attributes:
+      label: What are you trying to do?
+      description: Include the mode and any settings or workarounds you tried.
     validations:
       required: true
-    attributes:
-      label: Is your feature request related to a problem? Please describe.
-      description: A clear and concise description of what the problem is. Ex. I'm always frustrated when [...]
   - type: textarea
+    attributes:
+      label: What behavior would help?
+      description: Use a small example without personal or project information.
     validations:
       required: true
-    attributes:
-      label: Describe the solution you'd like
-      description: A clear and concise description of what you want to happen.
-  - type: textarea
-    validations:
-      required: true
-    attributes:
-      label: Describe alternatives you've considered
-      description: A clear and concise description of any alternative solutions or features you've considered.
-  - type: textarea
-    validations:
-      required: false
-    attributes:
-      label: Additional context
-      description: Add any other context or screenshots about the feature request here.

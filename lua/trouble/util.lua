@@ -326,6 +326,10 @@ local function file_lines(fd, rows)
   return lines
 end
 
+-- A file can change between stat and open. Use nonblocking mode on POSIX
+-- and check the actual descriptor again in file_lines.
+local read_flags = uv.constants.O_NONBLOCK and require("bit").bor(uv.constants.O_RDONLY, uv.constants.O_NONBLOCK) or "r"
+
 --- Gets lines from a file or buffer
 ---@param opts {path?:string, buf?: number, rows?: number[]}
 ---@return table<number, string>?
@@ -363,7 +367,10 @@ function M.get_lines(opts)
     return
   end
 
-  local fd = uv.fs_open(path, "r", 438)
+  if Path.special(path) then
+    return
+  end
+  local fd = uv.fs_open(path, read_flags, 438)
   if not fd then
     return
   end

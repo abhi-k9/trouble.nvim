@@ -70,7 +70,7 @@ function M.parse(input)
     local code = table.concat(lines, "\n")
     env.vim = vim
     -- selene: allow(incorrect_standard_library_use)
-    local chunk = load(code, "trouble", "t", env)
+    local chunk = assert(load(code, "trouble", "t", env))
     chunk()
   end)
   if not ok then

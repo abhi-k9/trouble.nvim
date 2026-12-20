@@ -69,6 +69,27 @@ function M.new(section, opts, tab)
   return self
 end
 
+-- Build the new tree before replacing either half of the published snapshot.
+---@private
+---@param items trouble.Item[]
+---@param sorted? boolean
+---@param ctx trouble.Source.ctx
+---@param opts? {update?:boolean}
+function M:apply(items, sorted, ctx, opts)
+  items = Filter.filter(items, self.section.filter, ctx)
+  if self.filter then
+    items = Filter.filter(items, self.filter, ctx)
+  end
+  if not sorted then
+    items = Sort.sort(items, self.section.sort, ctx)
+  end
+  self.node = Tree.build(items, self.section)
+  self.items = items
+  if not (opts and opts.update == false) then
+    self:update()
+  end
+end
+
 ---@param opts? {update?: boolean}
 function M:refresh(opts)
   self:cancel_refresh()
@@ -78,38 +99,35 @@ function M:refresh(opts)
     return refresh_id == self.refresh_id
   end
   self.fetching = true
-  return Promise.new(function(resolve)
+  return Promise.new(function(resolve, reject)
     self.cancel = function()
       resolve(self)
     end
-    self:main_call(function(main)
+    local started = self:main_call(function(main)
       local ctx = { opts = self.opts, main = main, is_current = is_current }
       -- A source can supply the final order when neither filter will reshape
       -- its results. Passing sorted=true in the callback skips the local sort.
       if not self.section.filter and not self.filter then
         ctx.sort = self.section.sort
       end
+      local received = false
       self.finder(function(items, sorted)
-        -- A source can reply after cancellation or timeout. Only the current
-        -- request may replace the items and tree displayed by this section.
-        if not is_current() then
-          return resolve(self)
+        -- A synchronous source can reply again before finally runs. An
+        -- asynchronous one can fail outside the promise executor.
+        if received or not is_current() then
+          return
         end
-        items = Filter.filter(items, self.section.filter, ctx)
-        if self.filter then
-          items = Filter.filter(items, self.filter, ctx)
-        end
-        if not sorted then
-          items = Sort.sort(items, self.section.sort, ctx)
-        end
-        self.items = items
-        self.node = Tree.build(items, self.section)
-        if not (opts and opts.update == false) then
-          self:update()
+        received = true
+        local ok, err = pcall(self.apply, self, items, sorted, ctx, opts)
+        if not ok then
+          return reject(err)
         end
         resolve(self)
       end, ctx)
     end)
+    if not started then
+      resolve(self)
+    end
   end)
     :catch(Util.error)
     :timeout(2000)
@@ -124,15 +142,11 @@ function M:refresh(opts)
 end
 
 ---@param fn fun(main: trouble.Main)
+---@return boolean called
 function M:main_call(fn)
   local main = self:main()
-
-  if not main then
-    return
-  end
-
-  if Preview.is_win(main.win) then
-    return
+  if not main or Preview.is_win(main.win) then
+    return false
   end
 
   -- Sources can use buffer 0, the cursor and the window-local location list.
@@ -141,12 +155,14 @@ function M:main_call(fn)
     vim.api.nvim_win_call(main.win, function()
       fn(main)
     end)
+    return true
   else
     Util.debug({
       "Main window switched buffers",
       "Main: " .. vim.api.nvim_buf_get_name(main.buf),
       "Current: " .. vim.api.nvim_buf_get_name(vim.api.nvim_win_get_buf(main.win)),
     })
+    return false
   end
 end
 

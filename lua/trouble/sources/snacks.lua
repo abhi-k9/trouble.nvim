@@ -4,10 +4,7 @@ local Item = require("trouble.item")
 ---@module 'snacks'
 
 ---@class trouble.Source.snacks: trouble.Source
-local M = {}
-
----@type trouble.Item[]
-M.items = {}
+local M = require("trouble.picker").new("snacks")
 
 M.config = {
   modes = {
@@ -47,22 +44,6 @@ function M.item(item)
   })
 end
 
----@param cb trouble.Source.Callback
----@param _ctx trouble.Source.ctx)
-function M.get(cb, _ctx)
-  cb(M.items)
-end
-
--- Returns the mode based on the items.
-function M.mode()
-  for _, item in ipairs(M.items) do
-    if item.text then
-      return "snacks"
-    end
-  end
-  return "snacks_files"
-end
-
 ---@param picker snacks.Picker
 ---@param opts? { type?: "all" | "selected" | "smart", add?: boolean }
 function M.open(picker, opts)
@@ -70,32 +51,21 @@ function M.open(picker, opts)
   if not opts.add then
     M.items = {}
   end
-  local sitems = {} ---@type snacks.picker.Item[]
   local selected = picker:selected()
-  opts.type = opts.type or "smart"
-  if opts.type == "smart" then
-    opts.type = #selected == 0 and "all" or "selected"
+  local all = opts.type == "all" or ((not opts.type or opts.type == "smart") and #selected == 0)
+  local items = M.items
+  for _, item in ipairs(all and picker:items() or selected) do
+    items[#items + 1] = M.item(item)
   end
-  if opts.type == "all" then
-    vim.list_extend(sitems, picker:items())
-  else
-    vim.list_extend(sitems, selected)
-  end
-  for _, i in ipairs(sitems) do
-    local item = M.item(i)
-    table.insert(M.items, item)
-  end
+  M.show()
   picker:close()
-  vim.schedule(function()
-    require("trouble").open({ mode = M.mode() })
-  end)
 end
 
 ---@param opts? { type?: "all" | "selected" | "smart", add?: boolean }
 function M.wrap(opts)
   ---@param picker snacks.Picker
   return function(picker)
-    M.open(picker, vim.deepcopy(opts or {}))
+    M.open(picker, opts)
   end
 end
 

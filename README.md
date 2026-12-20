@@ -1,47 +1,20 @@
 # 🚦 Trouble
 
-A pretty list for showing diagnostics, references, telescope results, quickfix and location lists to help you solve all the trouble your code is causing.
+Trouble groups diagnostics, symbols, references and search results in a
+Neovim panel. Preview a match, jump to its location or filter the list
+without editing the source results.
 
-![image](https://github.com/folke/trouble.nvim/assets/292349/481bc1f7-cb93-432d-8ab6-f54044334b96)
+This fork tracks [folke/trouble.nvim](https://github.com/folke/trouble.nvim).
+See the [commit history](https://github.com/abhi-k9/trouble.nvim/commits/main/)
+for changes and the [contributor guide](CONTRIBUTING.md) for local setup.
 
-## ✨ Features
-
-- Diagnostics
-- LSP references
-- LSP implementations
-- LSP definitions
-- LSP type definitions
-- LSP Document Symbols
-- LSP Incoming/Outgoing calls
-- quickfix list
-- location list
-- [Telescope](https://github.com/nvim-telescope/telescope.nvim) search results
-- [Snacks picker](https://github.com/folke/snacks.nvim/blob/main/docs/picker.md) results
-- [fzf-lua](https://github.com/ibhagwan/fzf-lua) results
-
-## 📰 What's new?
-
-This is a full rewrite of the original **trouble.nvim**.
-
-The new version is much more flexible and powerful,
-with a lot of new features and improvements:
-
-- multiple trouble windows at the same time
-- LSP document symbols
-- LSP incoming/outgoing calls
-- lots of options to configure trouble windows (floats or splits)
-- `focus` option to focus the trouble window when opened (or not)
-- `follow` option to follow the item under the cursor
-- `pinned` option to pin the buffer as the source for the opened trouble window
-- full tree views of anything
-- highly configurable views with custom formatters, filters, and sorters
-- show multiple sections in the same view
-- multi-line messages
-- prettier and configurable indent guides
-- tree view that follows the natural hierarchy of the items (like document symbols, or file structure)
-- expansive API and `Trouble` command
-- trouble `modes` to define custom views
-- statusline component (useful with document symbols)
+| Task | Command |
+| --- | --- |
+| Inspect diagnostics already published in Neovim | `:Trouble diagnostics` |
+| Limit diagnostics to the current file or unnamed buffer | `:Trouble diagnostics filter.buf=0` |
+| Browse symbols or references | `:Trouble symbols` or `:Trouble lsp_references` |
+| Open the shared quickfix list or the active window's location list | `:Trouble qflist` or `:Trouble loclist` |
+| Return to the last closed list in this tab | `:Trouble resume` |
 
 ## ⚡️ Requirements
 
@@ -116,14 +89,11 @@ Move to a match and press `<CR>` to visit its location. On a file heading,
 mappings, or `q` to close it. Use `:Trouble resume` in the same tab to return
 to the list.
 
-To run this fork from a checkout, trace a quickfix result through the code, or
-run the tests, see the [contributor guide](https://github.com/abhi-k9/trouble.nvim/blob/main/CONTRIBUTING.md).
-
 ## ⚙️ Configuration
 
 ### Setup
 
-**Trouble** is highly configurable. Please refer to the default settings below.
+Pass overrides to `require("trouble").setup()` or to the plugin's `opts` in lazy.nvim.
 
 <details><summary>Default Settings</summary>
 
@@ -352,26 +322,21 @@ already reported to Neovim. Add `filter.buf=0` to limit them to the current
 editor buffer. Press `<Tab>` while typing a command to complete modes, actions,
 and option names.
 
-Some examples:
+These examples keep the current window focused, pin an outline to its
+original file and show only errors, respectively.
 
-- Toggle diagnostics for the current buffer and stay in the current window:
-  - `Trouble diagnostics toggle focus=false filter.buf=0`
-- Show document symbols on the right of the current window.
-  Keep the document symbols in sync with the buffer you started the command in.
-  - `Trouble symbols toggle pinned=true win.relative=win win.position=right`
-- You can use **lua** code in the options for the `Trouble` command.
-  The examples below all do the same thing.
-  - `Trouble diagnostics filter.severity=vim.diagnostic.severity.ERROR`
-  - `Trouble diagnostics filter.severity = vim.diagnostic.severity.ERROR`
-  - `Trouble diagnostics filter = { severity=vim.diagnostic.severity.ERROR }`
-- Merging of nested options, with or without quoting strings:
-  - `Trouble diagnostics win.type = split win.position=right`
-  - `Trouble diagnostics win = { type = split, position=right}`
-  - `Trouble diagnostics win = { type = "split", position='right'}`
+```vim
+:Trouble diagnostics toggle focus=false filter.buf=0
+:Trouble symbols toggle pinned=true win.relative=win win.position=right
+:Trouble diagnostics filter.severity=vim.diagnostic.severity.ERROR
+```
 
-Please refer to the API section for more information on the available actions and options.
+Options accept dotted keys or tables. For example, `win.position=right`
+and `win={position="right"}` set the same field. Values can contain Lua
+expressions that run when you execute the command. Use trusted input for
+options. Completion suggests keys without evaluating values.
 
-Modes:
+#### Available modes
 
 <!-- modes:start -->
 
@@ -379,7 +344,7 @@ Modes:
 - **fzf**: FzfLua results previously opened with `require('trouble.sources.fzf').open()`.
 - **fzf_files**: FzfLua results previously opened with `require('trouble.sources.fzf').open()`.
 - **loclist**: Location List
-- **lsp**: LSP definitions, references, implementations, type definitions, and declarations
+- **lsp**: LSP definitions, references, implementations, type definitions, declarations, and incoming and outgoing calls
 - **lsp_command**: command
 - **lsp_declarations**: declarations
 - **lsp_definitions**: definitions
@@ -409,13 +374,15 @@ to request results from a language server that supports workspace diagnostic pul
 Commands and Lua actions target the current tab. For example, `:Trouble qflist
 toggle` in a second tab leaves the first tab's panel open. The underlying
 quickfix list is shared by Neovim. A location list belongs to its editor window.
-Use `:Trouble resume` to restore the most recently closed panel in this tab.
+Telescope, Snacks and fzf-lua each keep a separate list per tab. Adding
+matches in another tab leaves your list intact, even after a refresh.
 
 Trouble treats result filenames literally. For example, a match in
 `$PROJECT/main.lua` stays in the directory named `$PROJECT` even if that
 environment variable is set. Preview and jump use a live buffer's unsaved
 text. If you wipe it, a named result can reopen the file. A result from
-an unnamed buffer has no file to reopen.
+an unnamed buffer has no file to reopen. Trouble skips pipes and devices
+when reading local results so a preview cannot wait for a writer.
 
 Quickfix and location list previews and jumps follow `:cc` and `:ll`.
 When a compiler reports a screen column (`vcol=1`), Neovim 0.13 counts
@@ -729,15 +696,13 @@ Use `trouble_open_all` or `trouble_add_all` to always send the full list.
 
 ### fzf-lua
 
-You can easily open any search results in **Trouble**, by defining a custom action:
+Bind Ctrl-t to send the selection to Trouble, or all matches when nothing is marked.
 
 ```lua
 local config = require("fzf-lua.config")
 local actions = require("trouble.sources.fzf").actions
 config.defaults.actions.files["ctrl-t"] = actions.open
 ```
-
-When you open fzf-lua, you can now hit `<c-t>` to open the results in **Trouble**
 
 ### Statusline Component
 

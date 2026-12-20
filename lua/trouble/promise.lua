@@ -27,7 +27,11 @@ function P.new(executor)
     if self.state == "pending" then
       self.state = state
       self.value = result
-      for _, cb in ipairs(self.queue) do
+      -- Settled promises can live as long as a view. Drop the closures
+      -- once dispatched, even when a caller retains the original promise.
+      local callbacks = self.queue
+      self.queue = {}
+      for _, cb in ipairs(callbacks) do
         cb()
       end
       -- Give callers the rest of this tick to attach a rejection handler,

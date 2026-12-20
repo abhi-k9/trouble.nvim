@@ -47,9 +47,6 @@ function M.create(item, opts)
   if buf and vim.api.nvim_buf_is_loaded(buf) then
     return buf
   end
-  if vim.fn.isdirectory(path) == 1 then
-    return
-  end
   if opts.scratch and not Path.is_uri(path) then
     buf = buf or Path.loaded()[path]
     if buf and vim.api.nvim_buf_is_loaded(buf) then
