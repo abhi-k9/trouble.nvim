@@ -64,10 +64,19 @@ function M._attach_lang(buf, lang, regions)
   lang = lang == "markdown" and "markdown_inline" or lang
 
   if not M.cache[buf][lang] then
-    local ok, parser = pcall(vim.treesitter.languagetree.new, buf, lang)
+    -- A mixed list can include plain text. Probe once per language here,
+    -- after alias resolution, and retry missing parsers on the next render.
+    local ok, parser = pcall(function()
+      if vim.treesitter.language.add(lang) then
+        return vim.treesitter.languagetree.new(buf, lang)
+      end
+    end)
     if not ok then
-      local msg = "nvim-treesitter parser missing `" .. lang .. "`"
+      local msg = ("Tree-sitter initialization failed for `%s`: %s"):format(lang, parser)
       vim.notify_once(msg, vim.log.levels.WARN, { title = "trouble.nvim" })
+      return
+    end
+    if not parser then
       return
     end
 
