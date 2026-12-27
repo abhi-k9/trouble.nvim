@@ -95,6 +95,28 @@ describe("counted actions", function()
     assert.is_true(child.lua_get("position() == nil"))
   end)
 
+  it("counts visible file headings only with opt-in mappings", function()
+    child.lua([[
+      local entries = {}
+      for i = 1, 3 do
+        local buf = vim.fn.bufadd(vim.fn.tempname() .. ".txt")
+        for line = 1, 2 do
+          entries[#entries + 1] = { bufnr = buf, lnum = line, text = "match" }
+        end
+      end
+      vim.fn.setqflist(entries)
+    ]])
+    open("qflist", { keys = { ["<F7>"] = "next_file", ["<F8>"] = "prev_file" } })
+    child.type_keys("2<F7>")
+    wait_for([[vim.fn.line(".") == 7]])
+    child.type_keys("j<F8>")
+    wait_for([[vim.fn.line(".") == 4]])
+    child.type_keys("zM")
+    wait_for([[vim.fn.line("$") == 3]])
+    child.type_keys("gg<F7>")
+    wait_for([[vim.fn.line(".") == 2]])
+  end)
+
   it("applies counted fold changes to a nested list", function()
     open("qflist", { groups = { "filename", "source" } })
     child.type_keys("zM")

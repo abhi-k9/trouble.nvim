@@ -481,7 +481,17 @@ function M:map(key, action)
   end, { desc = action.desc, mode = action.mode })
 end
 
----@param opts? {idx?: number, up?:number, down?:number, jump?:boolean}
+-- A directory or severity heading can also carry a representative item.
+-- Only filename groups identify a file, including when its rows are folded.
+---@param loc trouble.Render.Location
+local function file_heading(loc)
+  local group = loc.node and loc.node.group
+  if group and group.fields and vim.tbl_contains(group.fields, "filename") then
+    return loc.node.item
+  end
+end
+
+---@param opts? {idx?: number, up?:number, down?:number, jump?:boolean, by_file?:boolean}
 function M:move(opts)
   -- Suppress follow until the last movement has settled.
   self.moving_until = uv.now() + M.MOVING_DELAY
@@ -501,15 +511,31 @@ function M:move(opts)
     from, to, step = cursor[1] - 1, 1, -1
   end
 
+  local file
+  if opts.by_file then
+    local loc = self:at(cursor)
+    local current = loc.item or file_heading(loc)
+    file = current and Path.key(current)
+  end
+
   -- At either end the scan must stay empty, never turn back onto this row.
   for row = from, to, step do
     local info = self.renderer:at(row)
-    if info.item and info.first_line then
+    local item = info.item
+    if opts.by_file then
+      item = file_heading(info)
+      if item and info.first_line then
+        local key = Path.key(item)
+        item = key ~= file and item or nil
+        file = key
+      end
+    end
+    if item and info.first_line then
       todo = todo - 1
       if todo == 0 then
         vim.api.nvim_win_set_cursor(self.win.win, { row, cursor[2] })
         if opts.jump then
-          self:jump(info.item)
+          self:jump(item)
         end
         break
       end

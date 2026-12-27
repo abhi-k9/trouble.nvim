@@ -97,6 +97,14 @@ local M = {
   prev = function(self, ctx)
     self:move({ up = count(ctx), jump = ctx.opts.jump })
   end,
+  -- Move to the next visible filename heading
+  next_file = function(self, ctx)
+    self:move({ down = count(ctx), by_file = true, jump = ctx.opts.jump })
+  end,
+  -- Move to the previous visible filename heading
+  prev_file = function(self, ctx)
+    self:move({ up = count(ctx), by_file = true, jump = ctx.opts.jump })
+  end,
   -- Go to the first item
   first = function(self, ctx)
     self:move({ idx = count(ctx), jump = ctx.opts.jump })
