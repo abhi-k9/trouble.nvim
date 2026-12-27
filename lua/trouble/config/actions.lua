@@ -2,10 +2,16 @@ local Util = require("trouble.util")
 
 -- View:action supplies the node under the cursor. A group heading has a node
 -- and a result row also has an item, which is what jump and preview consume.
----@alias trouble.Action.ctx {item?: trouble.Item, node?: trouble.Node, opts?: table}
+---@alias trouble.Action.ctx {item?: trouble.Item, node?: trouble.Node, opts?: table, count1?: integer}
 ---@alias trouble.ActionFn fun(view:trouble.View, ctx:trouble.Action.ctx)
 ---@alias trouble.Action {action: trouble.ActionFn, desc?: string, mode?: string}
 ---@alias trouble.Action.spec string|trouble.ActionFn|trouble.Action|{action: string}
+
+-- Direct callers of a built-in action may still supply the old context.
+-- View:action always passes the count saved before the render wait.
+local function count(ctx)
+  return ctx and ctx.count1 or vim.v.count1
+end
 
 ---@class trouble.actions: {[string]: trouble.ActionFn}
 local M = {
@@ -85,19 +91,19 @@ local M = {
   end,
   -- Go to the next item
   next = function(self, ctx)
-    self:move({ down = vim.v.count1, jump = ctx.opts.jump })
+    self:move({ down = count(ctx), jump = ctx.opts.jump })
   end,
   -- Go to the previous item
   prev = function(self, ctx)
-    self:move({ up = vim.v.count1, jump = ctx.opts.jump })
+    self:move({ up = count(ctx), jump = ctx.opts.jump })
   end,
   -- Go to the first item
   first = function(self, ctx)
-    self:move({ idx = vim.v.count1, jump = ctx.opts.jump })
+    self:move({ idx = count(ctx), jump = ctx.opts.jump })
   end,
   -- Go to the last item
   last = function(self, ctx)
-    self:move({ idx = -vim.v.count1, jump = ctx.opts.jump })
+    self:move({ idx = -count(ctx), jump = ctx.opts.jump })
   end,
   -- Jump to the item if on an item, otherwise do nothing
   jump_only = function(self, ctx)
@@ -147,14 +153,14 @@ local M = {
   inspect = function(_, ctx)
     vim.print(ctx.item or (ctx.node and ctx.node.item))
   end,
-  fold_reduce = function(self)
-    self:fold_level({ add = vim.v.count1 })
+  fold_reduce = function(self, ctx)
+    self:fold_level({ add = count(ctx) })
   end,
   fold_open_all = function(self)
     self:fold_level({ level = 1000 })
   end,
-  fold_more = function(self)
-    self:fold_level({ add = -vim.v.count1 })
+  fold_more = function(self, ctx)
+    self:fold_level({ add = -count(ctx) })
   end,
   fold_close_all = function(self)
     self:fold_level({ level = 0 })

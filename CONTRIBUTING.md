@@ -51,6 +51,14 @@ command after editing Lua so the next run loads your changes.
    `jump` action folds a group or sends a result's position to the editor window.
    [Renderer](lua/trouble/view/render.lua) · [Actions](lua/trouble/config/actions.lua) · [View](lua/trouble/view/init.lua)
 
+When adding a counted action, read `ctx.count1`. Neovim can reset
+`vim.v.count1` before a scheduled callback runs, even on a rendered panel.
+The API captures it before opening the view and panel mappings capture it
+in `View:action`. Resolve the item after the wait so queued movements compose.
+Each opening owns its first-render promise. A callback checks that promise,
+the window and the active tab before acting. Run
+`./scripts/test tests/action_counts_spec.lua` for the keyboard cases.
+
 ## Keep a result attached to its file
 
 Pass the source's filename, picker `cwd` and buffer number to

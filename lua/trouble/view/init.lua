@@ -115,6 +115,8 @@ function M.new(opts)
     self:on_mount()
   end
   self.opts.win.on_close = function()
+    -- Resume and auto-open can mount this view again without calling open().
+    self.first_render = Promise.new(function() end)
     self:close_preview()
     if self.win:valid() and tabs[self.tab] then
       local win = self.win.win
@@ -387,7 +389,14 @@ function M:jump(item, opts)
 end
 
 function M:wait(fn)
-  self.first_render:next(fn)
+  -- Even a fulfilled promise defers its callback. A close or a new open
+  -- replaces the promise, so a late action cannot target another mount.
+  local render = self.first_render
+  render:next(function()
+    if self.first_render == render and self.win:valid() and self.tab == vim.api.nvim_get_current_tabpage() then
+      fn()
+    end
+  end)
 end
 
 ---@param item? trouble.Item
@@ -479,21 +488,21 @@ function M:move(opts)
 
   opts = opts or {}
   local cursor = vim.api.nvim_win_get_cursor(self.win.win)
-  local from = 1
+  local from, step = 1, 1
   local to = vim.api.nvim_buf_line_count(self.win.buf)
   local todo = opts.idx or opts.up or opts.down or 0
 
   if opts.idx and opts.idx < 0 then
-    from, to = to, 1
+    from, to, step = to, 1, -1
     todo = math.abs(todo)
   elseif opts.down then
     from = cursor[1] + 1
   elseif opts.up then
-    from = cursor[1] - 1
-    to = 1
+    from, to, step = cursor[1] - 1, 1, -1
   end
 
-  for row = from, to, from > to and -1 or 1 do
+  -- At either end the scan must stay empty, never turn back onto this row.
+  for row = from, to, step do
     local info = self.renderer:at(row)
     if info.item and info.first_line then
       todo = todo - 1
@@ -510,11 +519,16 @@ end
 
 ---@param action trouble.Action.spec
 ---@param opts? table
-function M:action(action, opts)
+---@param count1? integer Count captured by the API before opening the view.
+function M:action(action, opts, count1)
+  -- Neovim can reset v:count1 while we wait. Resolve the row later so
+  -- consecutive commands each start where the previous one finished.
+  count1 = count1 or vim.v.count1
   action = Spec.action(action)
   self:wait(function()
     local at = self:at()
     action.action(self, {
+      count1 = count1,
       item = at.item,
       node = at.node,
       opts = type(opts) == "table" and opts or {},
@@ -595,6 +609,7 @@ function M:open()
   -- Record the originating window while sources reply. A second open can
   -- reuse this view, and close can invalidate the pending open before it mounts.
   self.opening_win = source
+  self.first_render = Promise.new(function() end)
   local opening = Promise.new(function() end)
   self.first_update = opening
   self
@@ -818,9 +833,7 @@ function M:render()
     end
   end
 
-  vim.schedule(function()
-    self.first_render.resolve()
-  end)
+  vim.schedule(self.first_render.resolve)
 
   -- render extmarks and restore window view
   local view = vim.api.nvim_win_call(self.win.win, vim.fn.winsaveview)

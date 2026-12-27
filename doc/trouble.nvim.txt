@@ -403,6 +403,14 @@ quickfix list is shared by Neovim. A location list belongs to its editor
 window. Telescope, Snacks and fzf-lua each keep a separate list per tab. Adding
 matches in another tab leaves your list intact, even after a refresh.
 
+In the panel, `3]]` moves forward three visible results and `2[[` moves back
+two. Headings and continuation lines do not count. If the destination is past
+the end, the cursor stays put. Counts also select the Nth result from the start
+(`first`) or end (`last`) and change the fold level with `zr` and `zm`. Lua
+mappings such as `require("trouble").next({ jump = true })` keep the count even
+if the list is still opening. A custom action receives it as `ctx.count1`,
+which defaults to 1.
+
 Trouble treats result filenames literally. For example, a match in
 `$PROJECT/main.lua` stays in the directory named `$PROJECT` even if that
 environment variable is set. Preview and jump use a live buffer’s unsaved
