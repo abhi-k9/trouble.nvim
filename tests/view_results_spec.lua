@@ -48,6 +48,32 @@ describe("result panels", function()
     return view
   end
 
+  it("drops queued actions when the tab changes or the same panel is resumed", function()
+    local view = open()
+    local calls = {}
+    local function record(_, ctx)
+      calls[#calls + 1] = ctx.opts.name
+    end
+    view:action(record, { name = "other tab" })
+    vim.cmd("tabnew")
+    local drained = false
+    vim.schedule(function()
+      drained = true
+    end)
+    assert(vim.wait(500, function()
+      return drained
+    end))
+    vim.cmd("tabclose!")
+    view:action(record, { name = "old window" })
+    view:close()
+    assert.equals(view, Trouble.resume())
+    view:action(record, { name = "current window" })
+    assert(vim.wait(500, function()
+      return calls[#calls] == "current window"
+    end))
+    assert.same({ "current window" }, calls)
+  end)
+
   it("counts and returns only surviving results after deleting a nested row", function()
     local view = open({ title = "All {count}" })
     assert.equals(3, view:count()) -- Populate all ancestor caches.

@@ -377,6 +377,19 @@ quickfix list is shared by Neovim. A location list belongs to its editor window.
 Telescope, Snacks and fzf-lua each keep a separate list per tab. Adding
 matches in another tab leaves your list intact, even after a refresh.
 
+In the panel, `3]]` moves forward three visible results and `2[[` moves back
+two. Headings and continuation lines do not count. If the destination is
+past the end, the cursor stays put. Counts also select the Nth result from
+the start (`first`) or end (`last`) and change the fold level with `zr` and
+`zm`. Lua mappings such as `require("trouble").next({ jump = true })` keep
+the count even if the list is still opening. A custom action receives it
+as `ctx.count1`, which defaults to 1.
+
+To navigate a list grouped by filename, add `keys = { ["]f"] = "next_file",
+["[f"] = "prev_file" }` to your options. These optional actions count
+visible filename headings, including folded groups. They have no default
+bindings and leave lists without filename headings alone.
+
 Trouble treats result filenames literally. For example, a match in
 `$PROJECT/main.lua` stays in the directory named `$PROJECT` even if that
 environment variable is set. Preview and jump use a live buffer's unsaved
@@ -625,10 +638,20 @@ require("trouble").last(opts)
 ---@return trouble.View
 require("trouble").next(opts)
 
+-- Move to the next visible filename heading
+---@param opts? trouble.Mode | { new? : boolean } | string
+---@return trouble.View
+require("trouble").next_file(opts)
+
 -- Go to the previous item
 ---@param opts? trouble.Mode | { new? : boolean } | string
 ---@return trouble.View
 require("trouble").prev(opts)
+
+-- Move to the previous visible filename heading
+---@param opts? trouble.Mode | { new? : boolean } | string
+---@return trouble.View
+require("trouble").prev_file(opts)
 
 -- Open the preview for the selected item, or close the current preview.
 ---@param opts? trouble.Mode | { new? : boolean } | string

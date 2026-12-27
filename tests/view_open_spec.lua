@@ -71,6 +71,26 @@ describe("references view lifecycle", function()
     end)
   end
 
+  it("rejects actions from a cancelled open when the same view is reopened", function()
+    local view = Trouble.open({ mode = "lsp_references", focus = false, auto_jump = false, auto_refresh = false })
+    local calls = {}
+    local function record(_, ctx)
+      calls[#calls + 1] = ctx.opts.name
+    end
+    view:action(record, { name = "old" })
+    view:close()
+    view:open()
+    view:action(record, { name = "new" })
+    for index = 2, 1, -1 do
+      replies[index]({ require("trouble.item").new({ source = "lsp.references", buf = buf, pos = { index, 0 } }) })
+    end
+    assert(vim.wait(1000, function()
+      return calls[#calls] == "new"
+    end))
+    assert.same({ "new" }, calls)
+    assert.equals(2, view:flatten()[1].pos[1])
+  end)
+
   for _, reason in ipairs({ "explicit close", "source window closure" }) do
     it("ignores an initial reply after " .. reason, function()
       local opts = { mode = "lsp_references", focus = true, auto_jump = false, auto_refresh = false }

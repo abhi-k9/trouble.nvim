@@ -59,9 +59,7 @@ function M.open(opts)
     end
     if _opts.focus ~= false then
       view:wait(function()
-        if view.tab == vim.api.nvim_get_current_tabpage() then
-          view.win:focus()
-        end
+        view.win:focus()
       end)
     end
   end
@@ -116,6 +114,7 @@ end
 ---@param action trouble.Action.spec
 function M._action(action)
   return function(opts)
+    local count1 = vim.v.count1
     opts = opts or {}
     if type(opts) == "string" then
       opts = { mode = opts }
@@ -125,7 +124,7 @@ function M._action(action)
     }, opts)
     local view = M.open(opts)
     if view then
-      view:action(action, opts)
+      view:action(action, opts, count1)
     end
     return view
   end
