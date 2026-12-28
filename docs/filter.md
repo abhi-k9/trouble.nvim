@@ -8,6 +8,11 @@ field to match. Here `buf = 0` selects the editor buffer by filename or
 buffer ID, so unnamed buffers work too. The `ft = 'lua'` condition matches
 its filetype. Diagnostics of every severity are included.
 
+The `ft` filter uses the loaded buffer's filetype, including a manual
+override. If a result arrives after its buffer closes, Trouble can still
+detect the filetype from the target filename. Filtering leaves the buffer
+closed.
+
 ```lua
 {
   modes = {

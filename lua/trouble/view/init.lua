@@ -43,9 +43,9 @@ M._views = setmetatable({}, { __mode = "k" })
 ---@field last table<string, trouble.Render.Location>
 ---@field hidden? {view:trouble.View, position:table}
 local tabs = {} ---@type table<number, trouble.Tab>
-local group = vim.api.nvim_create_augroup("trouble.tabs", { clear = true })
+local tab_group = vim.api.nvim_create_augroup("trouble.tabs", { clear = true })
 vim.api.nvim_create_autocmd("TabClosed", {
-  group = group,
+  group = tab_group,
   callback = function()
     vim.schedule(function()
       for tab in pairs(tabs) do
@@ -65,7 +65,7 @@ vim.api.nvim_create_autocmd("TabClosed", {
 -- A background tab can miss an event (e.g. updated diagnostics) or finish
 -- a refresh. Only fetch again for missed events. Otherwise redraw the result.
 vim.api.nvim_create_autocmd("TabEnter", {
-  group = group,
+  group = tab_group,
   callback = function()
     for _, entry in ipairs(M.get()) do
       local view = entry.view

@@ -120,6 +120,8 @@ After the first run, set `LAZY_OFFLINE=1` to require the cached versions.
 
 For changes involving asynchronous results, follow the test that holds source
 callbacks and delivers replies in either order. [View opening tests](tests/view_open_spec.lua)
+For filetype filters, run `./scripts/test tests/filter_spec.lua`. Cover both
+a live buffer with an overridden filetype and the same result after a wipe.
 
 For changes spanning the public API, use the headless tests that exercise a
 complete workflow, such as hiding and resuming a quickfix list. [Result workflow tests](tests/result_workflows_spec.lua)

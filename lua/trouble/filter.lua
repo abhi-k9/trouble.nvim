@@ -40,7 +40,14 @@ M.filters = {
   ---@param fts string|string[]
   ft = function(item, fts, _)
     fts = type(fts) == "table" and fts or { fts }
-    local ft = Path.buffer(item) and vim.bo[item.buf].filetype
+    -- Use the same target as the preview even if a delayed result outlives
+    -- its buffer. Plain provider tables can only supply a live buffer.
+    local ft
+    if type(item.get_ft) == "function" then
+      ft = item:get_ft()
+    elseif Path.buffer(item) then
+      ft = vim.bo[item.buf].filetype
+    end
     return ft and vim.tbl_contains(fts, ft) or false
   end,
   range = function(item, _, ctx)

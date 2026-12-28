@@ -22,14 +22,16 @@ This fork tracks folke/trouble.nvim <https://github.com/folke/trouble.nvim>.
 See the commit history <https://github.com/abhi-k9/trouble.nvim/commits/main/>
 for changes and the contributor guide <CONTRIBUTING.md> for local setup.
 
-  -----------------------------------------------------------------------
+  ------------------------------------------------------------------------
   Task                                Command
-  ----------------------------------- -----------------------------------
+  ----------------------------------- ------------------------------------
   Inspect diagnostics already         :Trouble diagnostics
   published in Neovim
 
   Limit diagnostics to the current    :Trouble diagnostics filter.buf=0
   file or unnamed buffer
+
+  Show Lua diagnostics across files   :Trouble diagnostics filter.ft=lua
 
   Browse symbols or references        :Trouble symbols or
                                       :Trouble lsp_references
@@ -39,7 +41,7 @@ for changes and the contributor guide <CONTRIBUTING.md> for local setup.
 
   Return to the last closed list in   :Trouble resume
   this tab
-  -----------------------------------------------------------------------
+  ------------------------------------------------------------------------
 
 REQUIREMENTS                               *trouble.nvim-trouble-requirements*
 

@@ -12,6 +12,7 @@ for changes and the [contributor guide](CONTRIBUTING.md) for local setup.
 | --- | --- |
 | Inspect diagnostics already published in Neovim | `:Trouble diagnostics` |
 | Limit diagnostics to the current file or unnamed buffer | `:Trouble diagnostics filter.buf=0` |
+| Show Lua diagnostics across files | `:Trouble diagnostics filter.ft=lua` |
 | Browse symbols or references | `:Trouble symbols` or `:Trouble lsp_references` |
 | Open the shared quickfix list or the active window's location list | `:Trouble qflist` or `:Trouble loclist` |
 | Return to the last closed list in this tab | `:Trouble resume` |
